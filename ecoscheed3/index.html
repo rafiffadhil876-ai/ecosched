@@ -1,0 +1,2057 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0F3D33">
+<title>EcoSched — Perencana Pengeringan Pati Tapioka</title>
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" type="image/svg+xml" href="./icon.svg">
+<link rel="apple-touch-icon" href="./icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+<script>
+tailwind.config = {
+  theme: {
+    extend: {
+      fontFamily: {
+        sans: ['"Plus Jakarta Sans"', 'sans-serif'],
+        mono: ['"JetBrains Mono"', 'monospace']
+      },
+      colors: {
+        forest: { DEFAULT: '#0F3D33', mid: '#123F35', card: '#144237', deep: '#0A2922' },
+        accent: { DEFAULT: '#D4A373', hover: '#DFB386', soft: 'rgba(212, 163, 115, 0.16)' },
+        cream: '#F6F3EC'
+      }
+    }
+  }
+};
+</script>
+<style>
+:root{
+  --bg-top:#0F3D33;
+  --bg-bot:#0B2E26;
+  --card-bg:rgba(13, 46, 38, 0.78);
+  --card-border:rgba(246, 243, 236, 0.14);
+  --accent:#D4A373;
+  --cream:#F6F3EC;
+  --text:#F6F3EC;
+  --muted:#B6D1C9;
+  --slide-bg-img:url('https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=1400&q=75');
+}
+*{box-sizing:border-box;margin:0}
+html{scroll-behavior:smooth}
+body{
+  font-family:'Plus Jakarta Sans',sans-serif;
+  color:var(--text);
+  background:#0C2E26;
+  min-height:100vh;
+  overflow-x:hidden;
+  position:relative;
+  -webkit-font-smoothing:antialiased;
+}
+
+.num-data{
+  font-family:'JetBrains Mono',monospace;
+  font-variant-numeric:tabular-nums;
+}
+
+#slideBgLayer{
+  position:fixed;
+  inset:-12px;
+  background-image:var(--slide-bg-img);
+  background-size:cover;
+  background-position:center;
+  filter:blur(2px) saturate(0.92) brightness(0.58);
+  pointer-events:none;
+  z-index:0;
+  transition:background-image .4s ease;
+}
+#slideScrimLayer{
+  position:fixed;
+  inset:0;
+  background:linear-gradient(160deg, rgba(12, 46, 38, 0.58) 0%, rgba(15, 61, 51, 0.52) 52%, rgba(8, 33, 27, 0.72) 100%);
+  pointer-events:none;
+  z-index:1;
+}
+
+header, main, nav.mobile-bottom-nav, #toastArea{
+  position:relative;
+  z-index:2;
+}
+nav.mobile-bottom-nav{position:fixed;z-index:50}
+header{position:sticky;z-index:40}
+#toastArea{position:fixed;z-index:60}
+
+.hero-photo-layer{
+  position:relative;
+  overflow:hidden;
+  border-radius:20px;
+  border:1px solid rgba(246, 243, 236, 0.16);
+  background:rgba(14, 50, 41, 0.62);
+  box-shadow:0 18px 44px rgba(4, 20, 16, 0.34);
+}
+.hero-photo-layer::before{
+  content:"";
+  position:absolute;
+  inset:0;
+  background-image:var(--hero-slide-img, var(--slide-bg-img));
+  background-size:cover;
+  background-position:center;
+  filter:blur(1.5px) saturate(1.0) brightness(0.64);
+  pointer-events:none;
+  z-index:0;
+}
+.hero-photo-layer::after{
+  content:"";
+  position:absolute;
+  inset:0;
+  background:linear-gradient(120deg, rgba(10, 38, 31, 0.76) 0%, rgba(15, 61, 51, 0.50) 58%, rgba(8, 31, 25, 0.72) 100%);
+  pointer-events:none;
+  z-index:0;
+}
+.hero-photo-layer > *{position:relative;z-index:1}
+
+.ml-card{
+  background:var(--card-bg);
+  backdrop-filter:blur(10px);
+  -webkit-backdrop-filter:blur(10px);
+  border:1px solid var(--card-border);
+  border-radius:16px;
+  box-shadow:0 10px 28px rgba(4, 20, 16, 0.24);
+  transition:border-color .18s ease, background-color .18s ease, box-shadow .18s ease;
+}
+.ml-card:hover{
+  border-color:rgba(212, 163, 115, 0.38);
+}
+
+.day-card-btn.is-active{
+  border-color:#D4A373;
+  background:rgba(24, 78, 66, 0.85);
+  box-shadow:0 0 0 1px rgba(212, 163, 115, 0.4), 0 12px 28px rgba(4, 20, 16, 0.32);
+}
+
+.nav-pill{
+  position:relative;
+  padding:7px 14px;
+  border-radius:999px;
+  font-size:13px;
+  font-weight:600;
+  color:var(--muted);
+  transition:color .18s ease, background-color .18s ease, border-color .18s ease;
+  border:1px solid transparent;
+  white-space:nowrap;
+}
+.nav-pill:hover{color:var(--text);background:rgba(255,255,255,0.06)}
+.nav-pill.active{
+  color:var(--text);
+  background:rgba(8, 32, 27, 0.82);
+  border-color:rgba(246, 243, 236, 0.16);
+}
+.nav-pill.active::after{
+  content:"";
+  position:absolute;
+  left:50%;
+  bottom:2px;
+  transform:translateX(-50%);
+  width:4px;
+  height:4px;
+  border-radius:999px;
+  background:var(--accent);
+}
+
+.btn-accent{
+  background:var(--accent);
+  color:#0C241E;
+  font-weight:700;
+  border-radius:12px;
+  transition:background-color .16s ease, transform .12s ease;
+}
+.btn-accent:hover{
+  background:#DFB386;
+}
+.btn-accent:active{transform:scale(0.98)}
+
+.btn-outline-dark{
+  background:rgba(8, 31, 26, 0.72);
+  color:var(--text);
+  font-weight:600;
+  border:1px solid rgba(246, 243, 236, 0.2);
+  border-radius:12px;
+  transition:border-color .16s ease, background-color .16s ease, transform .12s ease;
+}
+.btn-outline-dark:hover{
+  background:rgba(8, 31, 26, 0.9);
+  border-color:rgba(212, 163, 115, 0.48);
+}
+.btn-outline-dark:active{transform:scale(0.98)}
+
+.opt-chip{
+  border:1px solid rgba(246, 243, 236, 0.16);
+  background:rgba(10, 41, 34, 0.85);
+  color:#DCEAE5;
+  border-radius:10px;
+  padding:8px 10px;
+  font-size:12.5px;
+  font-weight:600;
+  transition:all .15s ease;
+  cursor:pointer;
+}
+.opt-chip:hover{border-color:rgba(212, 163, 115, 0.5);color:var(--text)}
+.opt-chip.selected{
+  background:#D4A373;
+  color:#0C241E;
+  border-color:#D4A373;
+  font-weight:700;
+}
+
+@keyframes fadeUp{
+  from{opacity:0;transform:translateY(6px)}
+  to{opacity:1;transform:translateY(0)}
+}
+.anim-fade-up{animation:fadeUp .26s ease-out both}
+
+.smooth-val{
+  transition:opacity .2s ease, transform .2s ease, color .2s ease, background-color .2s ease, border-color .2s ease;
+}
+.updating-pulse{
+  opacity:0.45;
+  transform:translateY(2px);
+}
+
+input[type=range]{
+  width:100%;
+  accent-color:#D4A373;
+  cursor:pointer;
+}
+
+.mobile-bottom-nav{display:none}
+@media(max-width:767px){
+  .desktop-nav{display:none !important}
+  .mobile-bottom-nav{
+    display:grid;
+    grid-template-columns:repeat(6, minmax(0, 1fr));
+    gap:2px;
+    position:fixed;
+    bottom:0;
+    left:0;
+    right:0;
+    z-index:50;
+    background:rgba(10, 38, 31, 0.96);
+    backdrop-filter:blur(12px);
+    -webkit-backdrop-filter:blur(12px);
+    border-top:1px solid var(--card-border);
+    padding:6px 6px calc(6px + env(safe-area-inset-bottom));
+  }
+  .m-nav-item{
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+    gap:3px;
+    padding:6px 2px;
+    border-radius:10px;
+    font-size:10px;
+    font-weight:600;
+    color:var(--muted);
+    min-height:46px;
+    transition:color .15s ease, background-color .15s ease;
+  }
+  .m-nav-item.active{color:var(--accent);background:rgba(212,163,115,0.14)}
+  main{padding-bottom:88px !important}
+}
+
+.no-scrollbar::-webkit-scrollbar{display:none}
+.no-scrollbar{-ms-overflow-style:none;scrollbar-width:none}
+
+@media(prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  .anim-fade-up,.ml-card,.btn-accent,.btn-outline-dark,.nav-pill,.opt-chip,#slideBgLayer{animation:none !important;transition:none !important}
+}
+</style>
+</head>
+<body class="antialiased selection:bg-accent/30 selection:text-cream">
+
+<div id="slideBgLayer" aria-hidden="true"></div>
+<div id="slideScrimLayer" aria-hidden="true"></div>
+
+<header class="sticky top-0 z-40 border-b border-cream/10 bg-[#0D362D]/88 backdrop-blur-md">
+  <div class="mx-auto flex max-w-7xl items-center justify-between gap-2 sm:gap-3 px-3.5 py-2.5 sm:px-6 sm:py-3">
+    <button type="button" data-page="dashboard" class="flex items-center gap-2.5 sm:gap-3 text-left min-w-0 group">
+      <div class="flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-xl border border-accent/40 bg-accent/15 text-accent shrink-0">
+        <i data-lucide="sun-medium" class="h-4 w-4 sm:h-5 sm:w-5"></i>
+      </div>
+      <div class="min-w-0">
+        <div class="text-base sm:text-lg font-extrabold tracking-tight leading-none text-cream">
+          Eco<span class="text-accent">Sched</span>
+        </div>
+        <div class="mt-0.5 text-[10px] sm:text-[11px] font-medium text-[#A7C4BC] truncate">Perencana Pengeringan Tapioka</div>
+      </div>
+    </button>
+
+    <nav class="desktop-nav hidden md:flex items-center gap-1 rounded-full border border-cream/10 bg-[#092720]/75 p-1" aria-label="Navigasi utama">
+      <button type="button" class="nav-pill active" data-page="dashboard">Beranda</button>
+      <button type="button" class="nav-pill" data-page="planner">Perencana</button>
+      <button type="button" class="nav-pill" data-page="forecast">Prakiraan</button>
+      <button type="button" class="nav-pill" data-page="sunlight">Sinar Jam</button>
+      <button type="button" class="nav-pill" data-page="sim">Simulasi</button>
+      <button type="button" class="nav-pill" data-page="history">Riwayat</button>
+    </nav>
+
+    <div class="flex items-center gap-2 shrink-0">
+      <div class="relative">
+        <button type="button" id="locMenuBtn" class="btn-outline-dark flex items-center gap-1.5 px-2.5 py-2 sm:px-3 text-xs sm:text-sm min-h-[38px]" aria-expanded="false" aria-controls="locPopover">
+          <i data-lucide="map-pin" class="h-3.5 w-3.5 sm:h-4 sm:w-4 text-accent shrink-0"></i>
+          <span id="locShortLabel" class="max-w-[105px] xs:max-w-[135px] sm:max-w-[180px] truncate">IKM Sinar Tapioka</span>
+          <i data-lucide="chevron-down" class="h-3.5 w-3.5 text-[#A7C4BC] shrink-0"></i>
+        </button>
+        <div id="locPopover" class="hidden absolute right-0 mt-2 w-[calc(100vw-28px)] max-w-[320px] rounded-2xl border border-cream/15 bg-[#0D342B] p-4 shadow-2xl z-50">
+          <label for="locSelect" class="block text-[11px] font-bold uppercase tracking-wider text-[#A7C4BC] mb-1.5">Lokasi Pengeringan</label>
+          <select id="locSelect" class="w-full rounded-xl border border-cream/15 bg-[#08221C] px-3 py-2.5 text-xs sm:text-sm font-medium text-cream focus:border-accent focus:outline-none"></select>
+          <div class="mt-3 flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-cream/10">
+            <span id="statusBadge" class="inline-flex items-center gap-1.5 text-xs font-medium text-[#A7C4BC]">
+              <span class="h-2 w-2 rounded-full bg-amber-400"></span> Memuat data…
+            </span>
+            <div class="flex items-center gap-1.5">
+              <button type="button" id="gpsBtn" class="rounded-lg border border-cream/15 bg-[#134237] px-2.5 py-1.5 text-xs font-semibold text-cream hover:border-accent/60 flex items-center gap-1 min-h-[34px]" title="Gunakan lokasi GPS perangkat">
+                <i data-lucide="locate-fixed" class="h-3.5 w-3.5 text-accent"></i> GPS
+              </button>
+              <button type="button" id="refreshBtn" class="rounded-lg border border-cream/15 bg-[#134237] px-2.5 py-1.5 text-xs font-semibold text-cream hover:border-accent/60 flex items-center gap-1 min-h-[34px]" title="Perbarui prakiraan cuaca">
+                <i data-lucide="refresh-cw" class="h-3.5 w-3.5 text-accent"></i> Perbarui
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <button type="button" data-page="planner" class="btn-accent hidden lg:inline-flex items-center gap-1.5 px-4 py-2 text-xs sm:text-sm">
+        <span>Rencanakan Jemur</span>
+        <i data-lucide="arrow-right" class="h-4 w-4"></i>
+      </button>
+    </div>
+  </div>
+</header>
+
+<main id="mainContent" class="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8"></main>
+
+<nav class="mobile-bottom-nav" aria-label="Navigasi ponsel">
+  <button type="button" class="m-nav-item active" data-page="dashboard">
+    <i data-lucide="home" class="h-4 w-4"></i><span>Beranda</span>
+  </button>
+  <button type="button" class="m-nav-item" data-page="planner">
+    <i data-lucide="sliders-horizontal" class="h-4 w-4"></i><span>Perencana</span>
+  </button>
+  <button type="button" class="m-nav-item" data-page="forecast">
+    <i data-lucide="calendar-days" class="h-4 w-4"></i><span>Prakiraan</span>
+  </button>
+  <button type="button" class="m-nav-item" data-page="sunlight">
+    <i data-lucide="sun" class="h-4 w-4"></i><span>Sinar Jam</span>
+  </button>
+  <button type="button" class="m-nav-item" data-page="sim">
+    <i data-lucide="flask-conical" class="h-4 w-4"></i><span>Simulasi</span>
+  </button>
+  <button type="button" class="m-nav-item" data-page="history">
+    <i data-lucide="history" class="h-4 w-4"></i><span>Riwayat</span>
+  </button>
+</nav>
+
+<div id="toastArea" class="fixed bottom-20 md:bottom-6 right-4 z-50 flex flex-col gap-2 pointer-events-none" aria-live="polite"></div>
+
+<script>
+const SLIDE_BG = {
+  dashboard: "url('https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=1400&q=75')",
+  planner:   "url('https://images.unsplash.com/photo-1595855759920-86582396756a?auto=format&fit=crop&w=1400&q=75')",
+  forecast:  "url('https://images.unsplash.com/photo-1501630834273-4b5604d2ee31?auto=format&fit=crop&w=1400&q=75')",
+  sunlight:  "url('https://images.unsplash.com/photo-1495107334309-fcf20504a5ab?auto=format&fit=crop&w=1400&q=75')",
+  sim:       "url('https://images.unsplash.com/photo-1523348837708-15d4a09cfac2?auto=format&fit=crop&w=1400&q=75')",
+  history:   "url('https://images.unsplash.com/photo-1464226184884-fa280b87c399?auto=format&fit=crop&w=1400&q=75')"
+};
+
+function applySlideBackground(pageKey) {
+  const img = SLIDE_BG[pageKey] || SLIDE_BG.dashboard;
+  document.documentElement.style.setProperty('--slide-bg-img', img);
+  document.documentElement.style.setProperty('--hero-slide-img', img);
+  const layer = $('slideBgLayer');
+  if (layer) layer.style.backgroundImage = img;
+}
+
+const LOCS = {
+  lampung: { n: 'IKM Sinar Tapioka', r: 'Lampung Tengah, Lampung', lat: -4.865, lon: 105.241, tz: 'Asia/Jakarta' },
+  wonogiri: { n: 'IKM Sumber Pati', r: 'Wonogiri, Jawa Tengah', lat: -7.8142, lon: 110.9234, tz: 'Asia/Jakarta' },
+  kediri: { n: 'IKM Mitra Singkong', r: 'Kediri, Jawa Timur', lat: -7.848, lon: 112.0178, tz: 'Asia/Jakarta' },
+  pati: { n: 'IKM Tani Makmur', r: 'Pati, Jawa Tengah', lat: -6.6152, lon: 111.0531, tz: 'Asia/Jakarta' }
+};
+try {
+  const savedGps = JSON.parse(localStorage.getItem('ecoscheed_gps') || 'null');
+  if (savedGps && savedGps.lat && savedGps.lon) LOCS.gps = savedGps;
+} catch (_) {}
+
+const T = { rad: 400, pop: 40, rainHigh: 60, from: 6, to: 17, minOk: 5, minMid: 3 };
+const MAT = {
+  thick: { min: 0.5, max: 4.0, step: 0.5, def: 1.0, opts: [0.5, 1.0, 1.5, 2.0, 3.0, 4.0] },
+  mInit: { min: 30, max: 60, step: 1, def: 40, opts: [30, 35, 40, 45, 50, 60] },
+  mTarget: { min: 11, max: 16, step: 0.5, def: 14, opts: [11, 12, 13, 14, 15, 16] }
+};
+
+const state = {
+  loc: LOCS.gps ? 'gps' : 'lampung',
+  page: 'dashboard',
+  data: null,
+  day: 0,
+  selectedHour: null,
+  mat: { thick: MAT.thick.def, mInit: MAT.mInit.def, mTarget: MAT.mTarget.def },
+  sim: null,
+  chart: null,
+  chartKey: null,
+  cache: {},
+  countedOnce: false
+};
+
+const $ = id => document.getElementById(id);
+const hh = h => String(h).padStart(2, '0') + ':00';
+const f1 = n => (Math.round(n * 10) / 10).toFixed(1);
+const dn = ds => new Date(ds + 'T12:00:00').toLocaleDateString('id-ID', { weekday: 'short', day: '2-digit', month: 'short' });
+const wcLabel = c => c <= 1 ? 'Cerah' : c == 2 ? 'Berawan sebagian' : c <= 48 ? 'Berawan' : c >= 95 ? 'Badai petir' : 'Hujan';
+
+function showToast(msg) {
+  const el = document.createElement('div');
+  el.className = 'pointer-events-auto rounded-xl border border-accent/40 bg-[#0A2922]/95 px-4 py-2.5 text-xs sm:text-sm font-medium text-cream shadow-xl backdrop-blur-md';
+  el.textContent = msg;
+  $('toastArea').append(el);
+  setTimeout(() => el.remove(), 2800);
+}
+
+/* ===== Keterangan Ketebalan Lapisan Pati Berdasarkan Durasi Sinar ===== */
+function getLayerNoteBySunDuration(dayObj) {
+  const rawSun = dayObj && dayObj.sun != null
+    ? Number(dayObj.sun)
+    : (dayObj && dayObj.a && dayObj.a.len != null ? Number(dayObj.a.len) : null);
+
+  if (rawSun == null || Number.isNaN(rawSun)) return null;
+
+  const h = +f1(rawSun);
+  if (rawSun < 2.5) {
+    return {
+      hoursText: `${h} jam`,
+      recCm: '0.5 cm',
+      desc: `Dengan durasi sinar sekitar ${h} jam, disarankan ketebalan lapisan pati tipis sekitar 0.5 cm agar panas matahari cepat terserap pada lapisan dangkal.`
+    };
+  }
+  if (rawSun < 4.5) {
+    return {
+      hoursText: `${h} jam`,
+      recCm: '0.5–1.0 cm',
+      desc: `Dengan durasi sinar sekitar ${h} jam, bagusnya ketebalan lapisan pati sekitar 0.5–1.0 cm supaya pelepasan uap air lebih cepat di waktu penyinaran yang terbatas.`
+    };
+  }
+  if (rawSun <= 6.0) {
+    return {
+      hoursText: `${h} jam`,
+      recCm: '1.0–1.5 cm',
+      desc: `Dengan durasi sinar sekitar ${h} jam, bagusnya ketebalan lapisan pati sekitar 1.0–1.5 cm agar proses pengeringan tetap merata tanpa terlalu lama tertahan.`
+    };
+  }
+  if (rawSun <= 8.0) {
+    return {
+      hoursText: `${h} jam`,
+      recCm: '1.5–2.0 cm',
+      desc: `Dengan durasi sinar sekitar ${h} jam, ketebalan lapisan pati sekitar 1.5–2.0 cm cukup sesuai dengan pembalikan berkala selama penjemuran.`
+    };
+  }
+  return {
+    hoursText: `${h} jam`,
+    recCm: '2.0–3.0 cm',
+    desc: `Dengan durasi sinar sekitar ${h} jam, ketebalan lapisan pati sekitar 2.0–3.0 cm dapat dipertimbangkan sambil tetap memperhatikan kelembapan udara dan angin.`
+  };
+}
+
+/* ===== Logika Rekomendasi & Simulasi ===== */
+function analyze(hours) {
+  const day = hours.filter(x => x.h >= T.from && x.h <= T.to);
+  if (!day.length) return null;
+  let best = { s: 0, len: 0 }, cur = null;
+  day.forEach(x => {
+    const ok = x.rad >= T.rad && (x.pop ?? 0) < T.pop;
+    if (ok) {
+      if (!cur) cur = { s: x.h, len: 0 };
+      cur.len++;
+      if (cur.len > best.len) best = { ...cur };
+    } else cur = null;
+  });
+  const pops = day.map(x => x.pop ?? 0);
+  const firstRain = day.find(x => (x.pop ?? 0) >= T.rainHigh);
+  const a = {
+    start: best.len ? best.s : null,
+    len: best.len,
+    end: best.len ? best.s + best.len : null,
+    maxPop: Math.max(...pops),
+    firstRain: firstRain ? firstRain.h : null,
+    peak: Math.max(...day.map(x => x.rad)),
+    temp: day.reduce((s, x) => s + (x.t ?? 28), 0) / day.length,
+    rh: day.reduce((s, x) => s + (x.rh ?? 70), 0) / day.length,
+    wind: day.reduce((s, x) => s + (x.wind ?? 10), 0) / day.length,
+    cloud: day.reduce((s, x) => s + (x.cloud ?? 40), 0) / day.length
+  };
+  a.lv = a.len >= T.minOk && a.maxPop < 50 ? 'ok' : a.len >= T.minMid ? 'mid' : 'bad';
+  return a;
+}
+
+function estimateDrying(dayObj, mat) {
+  const a = dayObj && dayObj.a ? dayObj.a : null;
+  const thick = Number(mat.thick) || MAT.thick.def;
+  const mInit = Number(mat.mInit) || MAT.mInit.def;
+  const mTarget = Number(mat.mTarget) || MAT.mTarget.def;
+  const deltaM = mInit - mTarget;
+  const validMoisture = deltaM > 0;
+
+  if (!a) {
+    return { validMoisture, deltaM, hoursEst: null, daysEst: null, reason: 'Data prakiraan per jam belum tersedia.' };
+  }
+
+  const radF = Math.max(0.25, Math.min(1.5, (a.peak || 300) / 700));
+  const tempF = Math.max(0.75, Math.min(1.25, (a.temp || 28) / 30));
+  const rhF = Math.max(0.55, Math.min(1.25, (105 - (a.rh || 70)) / 35));
+  const windF = Math.max(0.8, Math.min(1.25, 0.85 + Math.min(a.wind || 10, 25) * 0.015));
+  const index = Math.max(0.3, radF * 0.45 + tempF * 0.2 + rhF * 0.2 + windF * 0.15);
+
+  const thickF = Math.pow(thick / 1.0, 0.85);
+  const moistF = validMoisture ? Math.max(0.25, deltaM / 26) : 0;
+  const hoursEst = validMoisture ? Math.max(1.5, Math.min(48, (6.5 * moistF * thickF) / index)) : 0;
+  const sunDiv = Math.max(1.5, dayObj.sun != null ? dayObj.sun : (a.len || 4));
+  const daysEst = validMoisture ? Math.max(0.5, hoursEst / sunDiv) : 0;
+
+  const sup = [], hin = [];
+  if ((a.peak || 0) >= T.rad) sup.push(`radiasi puncak ${Math.round(a.peak)} W/m²`);
+  else hin.push(`radiasi puncak rendah (${Math.round(a.peak)} W/m²)`);
+  if ((a.rh || 0) <= 72) sup.push(`kelembapan relatif ${Math.round(a.rh)}%`);
+  else hin.push(`kelembapan relatif tinggi (${Math.round(a.rh)}%) memperlambat penguapan`);
+  if ((a.wind || 0) >= 10) sup.push(`angin ${f1(a.wind)} km/j membantu aliran udara`);
+  else hin.push(`angin relatif pelan (${f1(a.wind)} km/j)`);
+  if (thick <= 1.5) sup.push(`lapisan pati ${f1(thick)} cm`);
+  else hin.push(`lapisan pati ${f1(thick)} cm butuh waktu lebih panjang`);
+
+  let reason = `Didukung oleh ${sup.length ? sup.join(' dan ') : 'kondisi awal'}. `;
+  reason += hin.length ? `Perlu perhatian pada ${hin.join(' serta ')}.` : 'Tidak ada kendala utama pada parameter saat ini.';
+  return { validMoisture, deltaM, hoursEst, daysEst, reason };
+}
+
+function getRec(dayObj, mat) {
+  const a = dayObj && dayObj.a ? dayObj.a : null;
+  const est = estimateDrying(dayObj, mat);
+  if (!a) return { est, dur: '–', win: '–', start: '–', reason: 'Data belum tersedia.' };
+  return {
+    est,
+    dur: !est.validMoisture ? 'Target ≥ Awal' : `±${f1(est.hoursEst)} jam efektif (±${f1(est.daysEst)} hari)`,
+    win: a.len ? `${hh(a.start)}–${hh(a.end)} (${a.len} jam)` : 'Tidak ada jendela optimal',
+    start: !est.validMoisture ? 'Sesuaikan target kadar air' : a.len ? `Pukul ${hh(a.start)}` : 'Tunda jemur terbuka',
+    reason: est.reason
+  };
+}
+
+const STATUS_META = {
+  ok: { text: 'Layak Jemur', cls: 'bg-emerald-400/15 text-emerald-300 border-emerald-400/35' },
+  mid: { text: 'Bersyarat', cls: 'bg-amber-400/15 text-amber-300 border-amber-400/35' },
+  bad: { text: 'Tidak Layak', cls: 'bg-red-400/15 text-red-300 border-red-400/35' }
+};
+function statusBadge(a) {
+  if (!a) return '<span class="inline-flex items-center rounded-full border border-cream/15 bg-white/5 px-2.5 py-0.5 text-xs font-semibold text-[#A7C4BC]">–</span>';
+  const m = STATUS_META[a.lv];
+  return `<span class="inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold ${m.cls}">${m.text}</span>`;
+}
+
+/* ===== Open-Meteo API & Data Cadangan ===== */
+async function loadWeather(force = false) {
+  const L = LOCS[state.loc];
+  const cached = state.cache[state.loc];
+  if (!force && cached && Date.now() - cached.at < 30 * 60e3) {
+    state.data = cached.d;
+    return;
+  }
+  const q = new URLSearchParams({
+    latitude: L.lat,
+    longitude: L.lon,
+    timezone: L.tz || 'auto',
+    past_days: 7,
+    forecast_days: 7,
+    current: 'temperature_2m,relative_humidity_2m,wind_speed_10m,weather_code',
+    hourly: 'temperature_2m,relative_humidity_2m,wind_speed_10m,precipitation_probability,cloud_cover,shortwave_radiation',
+    daily: 'sunshine_duration,temperature_2m_max,precipitation_probability_max,precipitation_sum,weather_code'
+  });
+  const ctl = new AbortController();
+  const tm = setTimeout(() => ctl.abort(), 12000);
+  try {
+    const res = await fetch('https://api.open-meteo.com/v1/forecast?' + q, { signal: ctl.signal });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const parsed = parseWeather(await res.json(), L);
+    state.cache[state.loc] = { d: parsed, at: Date.now() };
+    state.data = parsed;
+  } finally {
+    clearTimeout(tm);
+  }
+}
+
+function parseWeather(j, L) {
+  const H = j.hourly, by = {};
+  H.time.forEach((t, i) => {
+    const d = t.slice(0, 10);
+    (by[d] = by[d] || []).push({
+      h: +t.slice(11, 13),
+      rad: H.shortwave_radiation[i],
+      cloud: H.cloud_cover[i],
+      pop: H.precipitation_probability[i],
+      t: H.temperature_2m[i],
+      rh: H.relative_humidity_2m[i],
+      wind: H.wind_speed_10m ? H.wind_speed_10m[i] : 10
+    });
+  });
+  const D = j.daily;
+  const days = D.time.map((date, i) => ({
+    date,
+    sun: D.sunshine_duration[i] == null ? null : D.sunshine_duration[i] / 3600,
+    tmax: D.temperature_2m_max[i],
+    pop: D.precipitation_probability_max[i],
+    rain: D.precipitation_sum[i],
+    code: D.weather_code[i],
+    hours: by[date] || []
+  }));
+  const today = Math.max(0, days.findIndex(d => d.date === j.current.time.slice(0, 10)));
+  days.forEach(d => { d.a = analyze(d.hours); });
+  return {
+    days,
+    today,
+    cur: {
+      temperature_2m: j.current.temperature_2m,
+      relative_humidity_2m: j.current.relative_humidity_2m,
+      wind_speed_10m: j.current.wind_speed_10m ?? 10,
+      weather_code: j.current.weather_code
+    },
+    at: new Date(),
+    demo: false,
+    L: { ...L, resolvedTz: j.timezone || L.tz || 'Asia/Jakarta', tzAbbr: j.timezone_abbreviation || 'WIB' }
+  };
+}
+
+function makeDemoData() {
+  const L = LOCS[state.loc], now = new Date(), days = [];
+  for (let i = -7; i < 7; i++) {
+    const dt = new Date(now.getTime() + i * 864e5), date = dt.toISOString().slice(0, 10);
+    const f = 0.45 + 0.5 * Math.abs(Math.sin(i * 1.3 + 2)), hours = [];
+    for (let h = 0; h < 24; h++) {
+      const s = Math.sin(Math.PI * (h - 5.5) / 13);
+      hours.push({
+        h,
+        rad: h >= 6 && h <= 18 ? Math.max(0, 900 * f * s) : 0,
+        cloud: Math.round(100 * (1 - f)),
+        pop: Math.round(80 * (1 - f) * (h > 13 ? 1.3 : 0.7)),
+        t: 25 + 7 * f * Math.max(0, s) + 2,
+        rh: Math.round(90 - 30 * f * Math.max(0, s)),
+        wind: +(8 + 10 * Math.abs(Math.cos(i + h * 0.25))).toFixed(1)
+      });
+    }
+    const d = { date, sun: f * 10.5, tmax: 25 + 9 * f, pop: Math.round(85 * (1 - f)), rain: f < 0.6 ? 8 : 0, code: f > 0.8 ? 0 : f > 0.6 ? 2 : 61, hours };
+    d.a = analyze(hours);
+    days.push(d);
+  }
+  return { days, today: 7, cur: { temperature_2m: 30, relative_humidity_2m: 65, wind_speed_10m: 12.5, weather_code: 2 }, at: new Date(), demo: true, L: { ...L, resolvedTz: 'Asia/Jakarta', tzAbbr: 'DEMO' } };
+}
+
+/* ===== Simulasi & Animasi ===== */
+function ensureSimInitialized(D) {
+  if (state.sim) return;
+  const todayObj = D.days[D.today];
+  const dayHrs = (todayObj.hours || []).filter(x => x.h >= T.from && x.h <= T.to);
+  const maxRad = dayHrs.length ? Math.round(Math.max(...dayHrs.map(x => x.rad))) : 800;
+  const a = todayObj.a || {};
+  state.sim = {
+    peak: Math.min(1000, Math.max(0, maxRad || 800)),
+    pop: Math.min(100, Math.max(0, todayObj.pop ?? 20)),
+    onset: 14,
+    rh: Math.min(100, Math.max(35, Math.round(a.rh ?? D.cur.relative_humidity_2m ?? 65))),
+    wind: Math.min(40, Math.max(0, +f1(a.wind ?? D.cur.wind_speed_10m ?? 12))),
+    thick: state.mat.thick,
+    mInit: state.mat.mInit,
+    mTarget: state.mat.mTarget
+  };
+}
+
+function buildSimHours(p) {
+  return Array.from({ length: 24 }, (_, h) => ({
+    h,
+    rad: h >= 6 && h <= 18 ? Math.max(0, p.peak * Math.sin(Math.PI * (h - 5.5) / 13)) : 0,
+    cloud: Math.round(100 - p.peak / 10),
+    pop: h >= p.onset ? p.pop : Math.round(p.pop / 3),
+    t: 30,
+    rh: p.rh,
+    wind: p.wind
+  }));
+}
+
+function animateCounters() {
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  document.querySelectorAll('[data-count]').forEach(el => {
+    const target = parseFloat(el.dataset.count);
+    const dec = parseInt(el.dataset.dec || '0', 10);
+    const suffix = el.dataset.suffix || '';
+    if (Number.isNaN(target)) return;
+    const currentText = el.textContent.replace(suffix, '').trim();
+    const startVal = state.countedOnce && !Number.isNaN(parseFloat(currentText)) ? parseFloat(currentText) : 0;
+    if (reduced || Math.abs(target - startVal) < 0.01) {
+      el.textContent = (dec ? target.toFixed(dec) : Math.round(target)) + suffix;
+      return;
+    }
+    const start = performance.now();
+    const dur = 450;
+    function tick(now) {
+      const p = Math.min(1, (now - start) / dur);
+      const ease = 1 - Math.pow(1 - p, 3);
+      const val = startVal + (target - startVal) * ease;
+      el.textContent = (dec ? val.toFixed(dec) : Math.round(val)) + suffix;
+      if (p < 1) requestAnimationFrame(tick);
+    }
+    requestAnimationFrame(tick);
+  });
+  state.countedOnce = true;
+}
+
+function smoothSetText(el, nextText) {
+  if (!el || el.textContent === nextText) return;
+  el.classList.add('smooth-val', 'updating-pulse');
+  setTimeout(() => {
+    el.textContent = nextText;
+    el.classList.remove('updating-pulse');
+  }, 110);
+}
+
+function smoothSetHTML(el, nextHTML) {
+  if (!el || el.innerHTML === nextHTML) return;
+  el.classList.add('smooth-val', 'updating-pulse');
+  setTimeout(() => {
+    el.innerHTML = nextHTML;
+    el.classList.remove('updating-pulse');
+  }, 110);
+}
+
+/* ===== Chart.js Helpers (In-Place Smooth Update) ===== */
+function destroyChart() {
+  if (state.chart) {
+    state.chart.destroy();
+    state.chart = null;
+    state.chartKey = null;
+  }
+}
+
+function arraysEqual(a, b) {
+  if (!a || !b || a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) {
+    if (a[i] !== b[i]) return false;
+  }
+  return true;
+}
+
+function drawHourlyLineChart(canvasId, hours, a, animate = true) {
+  const canvas = $(canvasId);
+  if (!canvas) return;
+  const hrs = hours.filter(x => x.h >= T.from && x.h <= T.to + 1);
+  const newLabels = hrs.map(x => hh(x.h));
+  const newRad = hrs.map(x => Math.round(x.rad));
+  const newPop = hrs.map(x => x.pop ?? 0);
+
+  if (state.chart && state.chartKey === canvasId && state.chart.canvas === canvas) {
+    const chart = state.chart;
+    const prevBand = chart.$optimalBand || {};
+    const nextBand = {
+      start: a && a.len ? a.start : null,
+      end: a && a.len ? a.end : null,
+      len: a ? a.len : 0
+    };
+
+    const radChanged = !arraysEqual(chart.data.datasets[0].data, newRad);
+    const popChanged = !arraysEqual(chart.data.datasets[1].data, newPop);
+    const bandChanged = prevBand.start !== nextBand.start || prevBand.end !== nextBand.end || prevBand.len !== nextBand.len;
+
+    if (!radChanged && !popChanged && !bandChanged) return;
+
+    chart.data.labels = newLabels;
+    chart.$hrs = hrs;
+    chart.$optimalBand = nextBand;
+    if (radChanged) chart.data.datasets[0].data = newRad;
+    if (popChanged) chart.data.datasets[1].data = newPop;
+
+    chart.update(animate ? 'default' : 'none');
+    return;
+  }
+
+  destroyChart();
+  const ctx = canvas.getContext('2d');
+  const grad = ctx.createLinearGradient(0, 0, 0, 260);
+  grad.addColorStop(0, 'rgba(212, 163, 115, 0.32)');
+  grad.addColorStop(1, 'rgba(212, 163, 115, 0.01)');
+
+  const optimalBand = {
+    id: 'optimalBand',
+    beforeDatasetsDraw(chart) {
+      const band = chart.$optimalBand;
+      const chartHrs = chart.$hrs;
+      if (!band || !band.len || !chartHrs) return;
+      const { ctx: c, chartArea, scales } = chart;
+      if (!chartArea || !scales.x) return;
+      const i1 = chartHrs.findIndex(h => hh(h.h) === hh(band.start));
+      const i2 = chartHrs.findIndex(h => hh(h.h) === hh(Math.min(band.end, T.to + 1)));
+      if (i1 === -1) return;
+      const x1 = scales.x.getPixelForValue(i1);
+      const x2 = i2 !== -1 ? scales.x.getPixelForValue(i2) : chartArea.right;
+      c.save();
+      c.fillStyle = 'rgba(212, 163, 115, 0.14)';
+      c.fillRect(x1, chartArea.top, Math.max(12, x2 - x1), chartArea.bottom - chartArea.top);
+      c.restore();
+    }
+  };
+
+  Chart.defaults.font.family = "'Plus Jakarta Sans', sans-serif";
+  state.chartKey = canvasId;
+  state.chart = new Chart(ctx, {
+    type: 'line',
+    plugins: [optimalBand],
+    data: {
+      labels: newLabels,
+      datasets: [
+        {
+          label: 'Radiasi Matahari (W/m²)',
+          data: newRad,
+          borderColor: '#D4A373',
+          backgroundColor: grad,
+          borderWidth: 2.5,
+          fill: true,
+          tension: 0.36,
+          pointRadius: 3,
+          pointBackgroundColor: '#D4A373',
+          yAxisID: 'y'
+        },
+        {
+          label: 'Peluang Hujan (%)',
+          data: newPop,
+          borderColor: '#38BDF8',
+          borderWidth: 2,
+          borderDash: [4, 4],
+          fill: false,
+          tension: 0.34,
+          pointRadius: 2.5,
+          yAxisID: 'y1'
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      animation: { duration: 380, easing: 'easeOutQuart' },
+      interaction: { mode: 'index', intersect: false },
+      plugins: { legend: { position: 'bottom', labels: { color: '#DCE9E4', boxWidth: 12, padding: 14 } } },
+      scales: {
+        x: { grid: { display: false }, ticks: { color: '#A7C4BC', font: { size: 11, family: "'JetBrains Mono', monospace" } } },
+        y: { beginAtZero: true, grid: { color: 'rgba(246, 243, 236, 0.07)' }, ticks: { color: '#A7C4BC', font: { size: 11, family: "'JetBrains Mono', monospace" } } },
+        y1: { position: 'right', min: 0, max: 100, grid: { display: false }, ticks: { color: '#7DD3FC', font: { size: 11, family: "'JetBrains Mono', monospace" }, callback: v => v + '%' } }
+      }
+    }
+  });
+  state.chart.$hrs = hrs;
+  state.chart.$optimalBand = {
+    start: a && a.len ? a.start : null,
+    end: a && a.len ? a.end : null,
+    len: a ? a.len : 0
+  };
+}
+
+function drawThicknessChart(canvasId, dayObj, mat) {
+  const canvas = $(canvasId);
+  if (!canvas) return;
+  const labels = [], vals = [], colors = [];
+  for (let v = MAT.thick.min; v <= MAT.thick.max + 1e-6; v += MAT.thick.step) {
+    const th = +v.toFixed(1);
+    const e = estimateDrying(dayObj, { ...mat, thick: th });
+    labels.push(`${f1(th)} cm`);
+    vals.push(e.validMoisture && e.hoursEst != null ? +f1(e.hoursEst) : 0);
+    colors.push(Math.abs(th - mat.thick) < 0.05 ? '#D4A373' : 'rgba(246, 243, 236, 0.22)');
+  }
+
+  if (state.chart && state.chartKey === canvasId && state.chart.canvas === canvas) {
+    const chart = state.chart;
+    const valsChanged = !arraysEqual(chart.data.datasets[0].data, vals);
+    const colorsChanged = !arraysEqual(chart.data.datasets[0].backgroundColor, colors);
+    if (!valsChanged && !colorsChanged) return;
+    chart.data.datasets[0].data = vals;
+    chart.data.datasets[0].backgroundColor = colors;
+    chart.update();
+    return;
+  }
+
+  destroyChart();
+  const ctx = canvas.getContext('2d');
+  Chart.defaults.font.family = "'Plus Jakarta Sans', sans-serif";
+  state.chartKey = canvasId;
+  state.chart = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [{
+        label: 'Estimasi Jam Efektif',
+        data: vals,
+        backgroundColor: colors,
+        borderRadius: 8
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      animation: { duration: 340, easing: 'easeOutQuart' },
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { grid: { display: false }, ticks: { color: '#A7C4BC', font: { size: 11, family: "'JetBrains Mono', monospace" } } },
+        y: { beginAtZero: true, grid: { color: 'rgba(246, 243, 236, 0.07)' }, ticks: { color: '#A7C4BC', font: { size: 11, family: "'JetBrains Mono', monospace" }, callback: v => v + ' j' } }
+      }
+    }
+  });
+}
+
+function drawHistoryChart(canvasId, days) {
+  const canvas = $(canvasId);
+  if (!canvas) return;
+  const newLabels = days.map(d => dn(d.date));
+  const newData = days.map(d => d.sun == null ? 0 : +f1(d.sun));
+
+  if (state.chart && state.chartKey === canvasId && state.chart.canvas === canvas) {
+    const chart = state.chart;
+    if (arraysEqual(chart.data.labels, newLabels) && arraysEqual(chart.data.datasets[0].data, newData)) return;
+    chart.data.labels = newLabels;
+    chart.data.datasets[0].data = newData;
+    chart.update();
+    return;
+  }
+
+  destroyChart();
+  const ctx = canvas.getContext('2d');
+  const grad = ctx.createLinearGradient(0, 0, 0, 250);
+  grad.addColorStop(0, 'rgba(212, 163, 115, 0.30)');
+  grad.addColorStop(1, 'rgba(212, 163, 115, 0.02)');
+  Chart.defaults.font.family = "'Plus Jakarta Sans', sans-serif";
+  state.chartKey = canvasId;
+  state.chart = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: newLabels,
+      datasets: [{
+        label: 'Durasi Sinar (jam)',
+        data: newData,
+        borderColor: '#D4A373',
+        backgroundColor: grad,
+        borderWidth: 2.5,
+        fill: true,
+        tension: 0.34,
+        pointRadius: 3.5,
+        pointBackgroundColor: '#D4A373'
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      animation: { duration: 380, easing: 'easeOutQuart' },
+      plugins: { legend: { position: 'bottom', labels: { color: '#DCE9E4', boxWidth: 12 } } },
+      scales: {
+        x: { grid: { display: false }, ticks: { color: '#A7C4BC', font: { size: 11 } } },
+        y: { beginAtZero: true, grid: { color: 'rgba(246, 243, 236, 0.07)' }, ticks: { color: '#A7C4BC', font: { size: 11, family: "'JetBrains Mono', monospace" }, callback: v => v + ' j' } }
+      }
+    }
+  });
+}
+
+/* ===== Render Halaman ===== */
+function renderDashboard(D) {
+  const t = D.days[D.today], a = t.a, c = D.cur;
+  const r = getRec(t, state.mat);
+  const windNow = c.wind_speed_10m ?? (a ? a.wind : 0);
+  const st = a ? STATUS_META[a.lv] : { text: 'Menunggu', cls: 'bg-white/10 text-cream border-cream/20' };
+  const layerNote = getLayerNoteBySunDuration(t);
+
+  return `
+  <div class="space-y-6 anim-fade-up">
+    <div id="dashDemoBanner" class="${D.demo ? '' : 'hidden '}rounded-2xl border border-red-400/35 bg-red-500/10 px-4 py-3 text-xs sm:text-sm text-red-200">
+      <b>Mode Prakiraan Cadangan:</b> Data cuaca yang tampil bersifat contoh karena sambungan data langsung belum tersedia.
+    </div>
+
+    <section class="hero-photo-layer p-5 sm:p-8 lg:p-9">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-7 items-center">
+        <div class="lg:col-span-7 space-y-4">
+          <div class="inline-flex items-center gap-2 rounded-full border border-accent/35 bg-accent/15 px-3 py-1 text-[11px] sm:text-xs font-bold text-accent max-w-full">
+            <i data-lucide="map-pin" class="h-3.5 w-3.5 shrink-0"></i>
+            <span id="dashLocRegion" class="truncate">Perencanaan Pengeringan Pati Tapioka · ${D.L.r}</span>
+          </div>
+          <h1 class="text-2xl sm:text-4xl lg:text-[40px] font-extrabold tracking-tight leading-[1.16] text-cream">
+            Jadwal Jemur Pati Tapioka, Berbasis <span class="text-accent">Cuaca &amp; Lapisan.</span>
+          </h1>
+          <p class="max-w-2xl text-xs sm:text-[15px] leading-relaxed text-[#C4DBD4]">
+            Membantu UMKM pengolahan singkong mengatur waktu penjemuran pati basah setelah pengendapan agar lebih terarah sesuai kondisi sinar matahari, suhu, kelembapan, angin, dan ketebalan lapisan.
+          </p>
+          <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 sm:gap-3 pt-1">
+            <button type="button" data-page="planner" class="btn-accent inline-flex items-center justify-center gap-2 px-5 py-3 sm:py-2.5 text-sm">
+              <span>Atur Jadwal &amp; Lapisan</span>
+              <i data-lucide="arrow-right" class="h-4 w-4"></i>
+            </button>
+            <button type="button" data-page="forecast" class="btn-outline-dark inline-flex items-center justify-center gap-2 px-5 py-3 sm:py-2.5 text-sm">
+              <span>Lihat Prakiraan 7 Hari</span>
+              <i data-lucide="calendar" class="h-4 w-4 text-accent"></i>
+            </button>
+          </div>
+          <div class="grid grid-cols-3 gap-2.5 sm:gap-4 pt-4 border-t border-cream/10 max-w-xl">
+            <div>
+              <div class="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-[#93B5AC]">SUHU UDARA</div>
+              <div id="dashHeroTemp" class="mt-1 text-sm sm:text-lg font-extrabold text-cream num-data">${f1(c.temperature_2m)}°C</div>
+            </div>
+            <div>
+              <div class="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-[#93B5AC]">KELEMBAPAN</div>
+              <div id="dashHeroRh" class="mt-1 text-sm sm:text-lg font-extrabold text-cream num-data">${c.relative_humidity_2m ?? '–'}%</div>
+            </div>
+            <div>
+              <div class="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-[#93B5AC]">STATUS HARI INI</div>
+              <div id="dashHeroStatus" class="mt-1 text-sm sm:text-lg font-extrabold text-accent truncate">${st.text}</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="lg:col-span-5">
+          <div class="ml-card p-4 sm:p-5 space-y-3.5">
+            <div class="flex items-center justify-between gap-2 px-1">
+              <span class="text-[11px] font-bold uppercase tracking-wider text-[#A7C4BC]">KEPUTUSAN HARI INI</span>
+              <span id="dashCardBadge">${statusBadge(a)}</span>
+            </div>
+
+            <div class="rounded-2xl bg-cream p-3.5 sm:p-4 text-[#0F3D33]">
+              <div class="grid grid-cols-3 gap-2.5 items-stretch">
+                <div class="flex flex-col items-center justify-center rounded-xl border border-[#0F3D33]/10 bg-white/85 p-3 text-center">
+                  <i data-lucide="cloud-sun" class="h-5 w-5 text-[#145344]"></i>
+                  <span class="mt-1.5 text-[10px] font-bold uppercase tracking-wider text-[#145344]/70">Cuaca</span>
+                  <span id="dashCardWc" class="mt-0.5 text-xs font-extrabold text-[#0F3D33]">${wcLabel(c.weather_code)}</span>
+                </div>
+                <div class="flex flex-col items-center justify-center rounded-xl border-2 border-accent bg-[#0F3D33] p-3 text-center text-cream">
+                  <i data-lucide="clock" class="h-5 w-5 text-accent"></i>
+                  <span class="mt-1.5 text-[10px] font-bold uppercase tracking-wider text-accent">Jendela Sinar</span>
+                  <span id="dashCardWin" class="mt-0.5 text-xs font-extrabold text-cream num-data">${a && a.len ? `${hh(a.start)}–${hh(a.end)}` : 'Tertunda'}</span>
+                </div>
+                <div class="flex flex-col items-center justify-center rounded-xl border border-[#0F3D33]/10 bg-white/85 p-3 text-center">
+                  <i data-lucide="check-circle-2" class="h-5 w-5 text-[#145344]"></i>
+                  <span class="mt-1.5 text-[10px] font-bold uppercase tracking-wider text-[#145344]/70">Rekomendasi</span>
+                  <span id="dashCardRec" class="mt-0.5 text-xs font-extrabold text-[#0F3D33]">${st.text}</span>
+                </div>
+              </div>
+              <div class="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[#0F3D33]/10 pt-2.5 text-xs text-[#0F3D33]/85">
+                <span>Mulai: <strong id="dashCardStart" class="font-bold text-[#0F3D33] num-data">${r.start}</strong></span>
+                <span>Estimasi: <strong id="dashCardDur" class="font-bold text-[#0F3D33] num-data">${r.dur}</strong></span>
+              </div>
+            </div>
+
+            <div class="rounded-xl border border-cream/10 bg-[#0A2B24]/85 p-3.5">
+              <div class="text-[10px] font-bold uppercase tracking-wider text-accent mb-1">RINGKASAN KONDISI</div>
+              <p id="dashCardSummary" class="text-xs sm:text-[13px] leading-relaxed text-[#DCEAE5]">
+                ${a && a.len ? `Rentang sinar terkuat diperkirakan pukul ${hh(a.start)}–${hh(a.end)} (${a.len} jam). ` : 'Belum ada rentang penyinaran cukup panjang yang memenuhi ambang hari ini. '}${r.reason}
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4" aria-label="Metrik cuaca utama">
+      <div class="ml-card p-5">
+        <div class="flex items-center justify-between">
+          <span class="text-[11px] font-bold uppercase tracking-wider text-[#93B5AC]">SUHU UDARA</span>
+          <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-accent/15 text-accent"><i data-lucide="thermometer" class="h-4 w-4"></i></span>
+        </div>
+        <div id="dashMetricTemp" class="mt-3 text-3xl font-extrabold tracking-tight text-cream num-data" data-count="${c.temperature_2m}" data-dec="1" data-suffix="°C">${f1(c.temperature_2m)}°C</div>
+        <div id="dashMetricTempSub" class="mt-1 text-xs text-[#A7C4BC]">Rata-rata siang ${a ? f1(a.temp) : '–'}°C</div>
+      </div>
+      <div class="ml-card p-5">
+        <div class="flex items-center justify-between">
+          <span class="text-[11px] font-bold uppercase tracking-wider text-[#93B5AC]">KELEMBAPAN RELATIF</span>
+          <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-accent/15 text-accent"><i data-lucide="droplets" class="h-4 w-4"></i></span>
+        </div>
+        <div id="dashMetricRh" class="mt-3 text-3xl font-extrabold tracking-tight text-cream num-data" data-count="${c.relative_humidity_2m ?? 0}" data-dec="0" data-suffix="%">${c.relative_humidity_2m ?? '–'}%</div>
+        <div id="dashMetricRhSub" class="mt-1 text-xs text-[#A7C4BC]">Siang ${a ? Math.round(a.rh) : '–'}% · memengaruhi penguapan</div>
+      </div>
+      <div class="ml-card p-5">
+        <div class="flex items-center justify-between">
+          <span class="text-[11px] font-bold uppercase tracking-wider text-[#93B5AC]">KECEPATAN ANGIN</span>
+          <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-accent/15 text-accent"><i data-lucide="wind" class="h-4 w-4"></i></span>
+        </div>
+        <div id="dashMetricWind" class="mt-3 text-3xl font-extrabold tracking-tight text-cream num-data" data-count="${windNow}" data-dec="1" data-suffix=" km/j">${f1(windNow)} km/j</div>
+        <div id="dashMetricWindSub" class="mt-1 text-xs text-[#A7C4BC]">Siang ${a ? f1(a.wind) : '–'} km/j · sirkulasi uap air</div>
+      </div>
+      <div class="ml-card p-5">
+        <div class="flex items-center justify-between">
+          <span class="text-[11px] font-bold uppercase tracking-wider text-[#93B5AC]">DURASI SINAR</span>
+          <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-accent/15 text-accent"><i data-lucide="sun" class="h-4 w-4"></i></span>
+        </div>
+        <div id="dashMetricSun" class="mt-3 text-3xl font-extrabold tracking-tight text-accent num-data" data-count="${t.sun ?? 0}" data-dec="1" data-suffix=" jam">${t.sun == null ? '–' : f1(t.sun) + ' jam'}</div>
+        <div id="dashMetricSunSub" class="mt-1 text-xs text-[#A7C4BC]">Puncak ${a ? Math.round(a.peak) : '–'} W/m² · Hujan ${t.pop ?? '–'}%</div>
+      </div>
+    </section>
+
+    <section id="dashLayerNoteSec" class="${layerNote ? '' : 'hidden '}ml-card p-5 border-accent/30 bg-[#144439]/75" aria-label="Keterangan ketebalan lapisan pati">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="space-y-1 max-w-3xl">
+          <div class="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-accent">
+            <i data-lucide="layers" class="h-3.5 w-3.5"></i>
+            <span id="dashLayerHours">ANJURAN KETEBALAN LAPISAN PATI · DURASI SINAR ${layerNote ? layerNote.hoursText : ''}</span>
+          </div>
+          <p id="dashLayerDesc" class="text-xs sm:text-sm leading-relaxed text-[#DCEAE5]">${layerNote ? layerNote.desc : ''}</p>
+        </div>
+        <div class="rounded-xl border border-accent/40 bg-accent/15 px-4 py-2 text-right shrink-0">
+          <span class="block text-[10px] font-bold uppercase tracking-wider text-[#C4DBD4]">KETEBALAN DISARANKAN</span>
+          <span id="dashLayerCm" class="text-lg font-extrabold text-accent num-data">${layerNote ? layerNote.recCm : ''}</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="ml-card p-5 sm:p-6">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+        <div>
+          <span class="text-[11px] font-bold uppercase tracking-wider text-[#93B5AC]">PROFIL HARIAN</span>
+          <h2 class="mt-0.5 text-lg sm:text-xl font-extrabold text-cream">Radiasi Matahari &amp; Peluang Hujan per Jam</h2>
+        </div>
+        <div class="inline-flex items-center gap-2 rounded-full border border-accent/30 bg-accent/10 px-3 py-1 text-xs font-medium text-accent">
+          <span class="h-2.5 w-2.5 rounded-sm bg-accent/60"></span>
+          <span>Pita hangat = rentang sinar mendukung</span>
+        </div>
+      </div>
+      <div class="h-64 sm:h-72 w-full"><canvas id="hourlyChart"></canvas></div>
+    </section>
+
+    <details class="ml-card p-5">
+      <summary class="cursor-pointer list-none flex items-center justify-between text-sm font-bold text-cream">
+        <span>Catatan Perhitungan &amp; Batasan Perencanaan</span>
+        <i data-lucide="chevron-down" class="h-4 w-4 text-accent"></i>
+      </summary>
+      <p class="mt-3 text-xs sm:text-sm leading-relaxed text-[#B9D3CB]">
+        Estimasi lama pengeringan dan anjuran ketebalan pada EcoSched merupakan simulasi perencanaan berdasarkan prakiraan cuaca serta parameter ketebalan lapisan (0.5–4.0 cm) dan kadar air awal/target yang kamu atur. Tetap periksa kondisi fisik pati secara berkala di tempat penjemuran.
+      </p>
+    </details>
+  </div>`;
+}
+
+function updateDashboardInPlace(D) {
+  const t = D.days[D.today], a = t.a, c = D.cur;
+  const r = getRec(t, state.mat);
+  const windNow = c.wind_speed_10m ?? (a ? a.wind : 0);
+  const st = a ? STATUS_META[a.lv] : { text: 'Menunggu' };
+  const layerNote = getLayerNoteBySunDuration(t);
+
+  $('dashDemoBanner').classList.toggle('hidden', !D.demo);
+  smoothSetText($('dashLocRegion'), `Perencanaan Pengeringan Pati Tapioka · ${D.L.r}`);
+  smoothSetText($('dashHeroTemp'), `${f1(c.temperature_2m)}°C`);
+  smoothSetText($('dashHeroRh'), `${c.relative_humidity_2m ?? '–'}%`);
+  smoothSetText($('dashHeroStatus'), st.text);
+
+  smoothSetHTML($('dashCardBadge'), statusBadge(a));
+  smoothSetText($('dashCardWc'), wcLabel(c.weather_code));
+  smoothSetText($('dashCardWin'), a && a.len ? `${hh(a.start)}–${hh(a.end)}` : 'Tertunda');
+  smoothSetText($('dashCardRec'), st.text);
+  smoothSetText($('dashCardStart'), r.start);
+  smoothSetText($('dashCardDur'), r.dur);
+  smoothSetText($('dashCardSummary'), `${a && a.len ? `Rentang sinar terkuat diperkirakan pukul ${hh(a.start)}–${hh(a.end)} (${a.len} jam). ` : 'Belum ada rentang penyinaran cukup panjang yang memenuhi ambang hari ini. '}${r.reason}`);
+
+  $('dashMetricTemp').dataset.count = c.temperature_2m;
+  $('dashMetricRh').dataset.count = c.relative_humidity_2m ?? 0;
+  $('dashMetricWind').dataset.count = windNow;
+  $('dashMetricSun').dataset.count = t.sun ?? 0;
+  animateCounters();
+
+  smoothSetText($('dashMetricTempSub'), `Rata-rata siang ${a ? f1(a.temp) : '–'}°C`);
+  smoothSetText($('dashMetricRhSub'), `Siang ${a ? Math.round(a.rh) : '–'}% · memengaruhi penguapan`);
+  smoothSetText($('dashMetricWindSub'), `Siang ${a ? f1(a.wind) : '–'} km/j · sirkulasi uap air`);
+  smoothSetText($('dashMetricSunSub'), `Puncak ${a ? Math.round(a.peak) : '–'} W/m² · Hujan ${t.pop ?? '–'}%`);
+
+  const layerSec = $('dashLayerNoteSec');
+  if (layerNote) {
+    layerSec.classList.remove('hidden');
+    smoothSetText($('dashLayerHours'), `ANJURAN KETEBALAN LAPISAN PATI · DURASI SINAR ${layerNote.hoursText}`);
+    smoothSetText($('dashLayerDesc'), layerNote.desc);
+    smoothSetText($('dashLayerCm'), layerNote.recCm);
+  } else {
+    layerSec.classList.add('hidden');
+  }
+
+  drawHourlyLineChart('hourlyChart', t.hours, t.a, true);
+}
+
+function renderPlanner(D) {
+  const ds = D.days.slice(D.today, D.today + 7);
+  const idx = Math.min(Math.max(0, state.day), ds.length - 1);
+  const curDay = ds[idx] || ds[0];
+  const m = state.mat;
+  const r = getRec(curDay, m);
+  const a = curDay.a;
+
+  return `
+  <div class="space-y-6 anim-fade-up">
+    <div class="flex flex-wrap items-end justify-between gap-4">
+      <div>
+        <span class="text-[11px] font-bold uppercase tracking-wider text-accent">PERENCANAAN BAHAN &amp; JADWAL</span>
+        <h1 class="mt-1 text-2xl sm:text-4xl font-extrabold tracking-tight text-cream">Perencana Lapisan Pati &amp; <span class="text-accent">Estimasi Jemur.</span></h1>
+      </div>
+      <select id="planDaySel" class="rounded-xl border border-cream/15 bg-[#092720] px-4 py-2.5 text-xs sm:text-sm font-semibold text-cream focus:border-accent focus:outline-none">
+        ${ds.map((d, i) => `<option value="${i}" ${i === idx ? 'selected' : ''}>${i === 0 ? 'Hari Ini · ' : ''}${dn(d.date)}</option>`).join('')}
+      </select>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <div class="lg:col-span-6 ml-card p-5 sm:p-6 space-y-5">
+        <h2 class="text-lg font-extrabold text-cream">Pilih Parameter Bahan Pati Basah</h2>
+
+        <div>
+          <div class="flex justify-between items-center mb-2">
+            <span class="text-xs font-bold uppercase tracking-wider text-[#A7C4BC]">Ketebalan Lapisan Pati</span>
+            <span id="planThickVal" class="text-sm font-extrabold text-accent num-data">${f1(m.thick)} cm</span>
+          </div>
+          <div class="grid grid-cols-3 sm:grid-cols-6 gap-2">
+            ${MAT.thick.opts.map(v => `
+              <button type="button" data-pick-thick="${v}" class="opt-chip text-center num-data ${Math.abs(m.thick - v) < 0.05 ? 'selected' : ''}">${f1(v)} cm</button>
+            `).join('')}
+          </div>
+        </div>
+
+        <div>
+          <div class="flex justify-between items-center mb-2">
+            <span class="text-xs font-bold uppercase tracking-wider text-[#A7C4BC]">Kadar Air Awal</span>
+            <span id="planInitVal" class="text-sm font-extrabold text-cream num-data">${f1(m.mInit)}%</span>
+          </div>
+          <div class="grid grid-cols-3 sm:grid-cols-6 gap-2">
+            ${MAT.mInit.opts.map(v => `
+              <button type="button" data-pick-init="${v}" class="opt-chip text-center num-data ${Math.abs(m.mInit - v) < 0.05 ? 'selected' : ''}">${v}%</button>
+            `).join('')}
+          </div>
+        </div>
+
+        <div>
+          <div class="flex justify-between items-center mb-2">
+            <span class="text-xs font-bold uppercase tracking-wider text-[#A7C4BC]">Target Kadar Air Akhir</span>
+            <span id="planTargetVal" class="text-sm font-extrabold text-emerald-300 num-data">${f1(m.mTarget)}%</span>
+          </div>
+          <div class="grid grid-cols-3 sm:grid-cols-6 gap-2">
+            ${MAT.mTarget.opts.map(v => `
+              <button type="button" data-pick-target="${v}" class="opt-chip text-center num-data ${Math.abs(m.mTarget - v) < 0.05 ? 'selected' : ''}">${f1(v)}%</button>
+            `).join('')}
+          </div>
+        </div>
+
+        <div class="rounded-xl border border-cream/10 bg-[#0A2922]/80 p-3.5 text-xs text-[#C4DBD4]">
+          <span id="planWeatherTitle" class="font-bold uppercase tracking-wider text-[#93B5AC] block mb-1">Cuaca Acuan (${dn(curDay.date)})</span>
+          <span id="planWeatherMeta" class="num-data">Suhu siang ${a ? f1(a.temp) : '–'}°C · RH ${a ? Math.round(a.rh) : '–'}% · Angin ${a ? f1(a.wind) : '–'} km/j · Radiasi maks ${a ? Math.round(a.peak) : '–'} W/m²</span>
+        </div>
+      </div>
+
+      <div class="lg:col-span-6 ml-card p-5 sm:p-6 flex flex-col justify-between space-y-4">
+        <div class="space-y-4">
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="text-lg font-extrabold text-cream">Hasil Rekomendasi Pengeringan</h2>
+            <span id="planBadgeWrap">${statusBadge(a)}</span>
+          </div>
+
+          <div class="rounded-2xl bg-cream p-4 text-[#0F3D33] space-y-3">
+            <div>
+              <div class="text-[10px] font-bold uppercase tracking-wider text-[#145344]/70">ESTIMASI LAMA PENGERINGAN</div>
+              <div id="planDur" class="mt-0.5 text-xl sm:text-2xl font-extrabold text-[#0F3D33] num-data">${r.dur}</div>
+            </div>
+            <div class="grid grid-cols-2 gap-3 pt-2.5 border-t border-[#0F3D33]/10 text-xs">
+              <div>
+                <span class="text-[#145344]/70 block font-semibold">Rentang Sinar Terbaik</span>
+                <strong id="planWin" class="text-sm font-extrabold text-[#0F3D33] num-data">${r.win}</strong>
+              </div>
+              <div>
+                <span class="text-[#145344]/70 block font-semibold">Waktu Mulai Disarankan</span>
+                <strong id="planStart" class="text-sm font-extrabold text-[#0F3D33] num-data">${r.start}</strong>
+              </div>
+            </div>
+          </div>
+
+          <div class="rounded-xl border border-cream/10 bg-[#0A2922]/85 p-4 text-xs sm:text-sm leading-relaxed text-[#DCEAE5]">
+            <div class="text-[10px] font-bold uppercase tracking-wider text-accent mb-1">PENJELASAN KONDISI</div>
+            <p id="planReason">${r.reason}</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <section class="ml-card p-5 sm:p-6">
+      <div class="mb-4">
+        <span class="text-[11px] font-bold uppercase tracking-wider text-[#93B5AC]">PERBANDINGAN KETEBALAN</span>
+        <h2 class="mt-0.5 text-lg sm:text-xl font-extrabold text-cream">Ketebalan Lapisan (0.5–4.0 cm) vs Estimasi Lama Pengeringan</h2>
+      </div>
+      <div class="h-60 w-full"><canvas id="thickChart"></canvas></div>
+    </section>
+  </div>`;
+}
+
+function updatePlannerView(D) {
+  const ds = D.days.slice(D.today, D.today + 7);
+  const idx = Math.min(Math.max(0, state.day), ds.length - 1);
+  const curDay = ds[idx] || ds[0];
+  const m = state.mat;
+  const r = getRec(curDay, m);
+  const a = curDay.a;
+
+  const sel = $('planDaySel');
+  if (sel && sel.options.length === ds.length) {
+    ds.forEach((d, i) => {
+      sel.options[i].textContent = `${i === 0 ? 'Hari Ini · ' : ''}${dn(d.date)}`;
+    });
+    sel.value = String(idx);
+  }
+
+  smoothSetText($('planThickVal'), `${f1(m.thick)} cm`);
+  smoothSetText($('planInitVal'), `${f1(m.mInit)}%`);
+  smoothSetText($('planTargetVal'), `${f1(m.mTarget)}%`);
+
+  $('mainContent').querySelectorAll('[data-pick-thick]').forEach(btn => {
+    btn.classList.toggle('selected', Math.abs(m.thick - +btn.dataset.pickThick) < 0.05);
+  });
+  $('mainContent').querySelectorAll('[data-pick-init]').forEach(btn => {
+    btn.classList.toggle('selected', Math.abs(m.mInit - +btn.dataset.pickInit) < 0.05);
+  });
+  $('mainContent').querySelectorAll('[data-pick-target]').forEach(btn => {
+    btn.classList.toggle('selected', Math.abs(m.mTarget - +btn.dataset.pickTarget) < 0.05);
+  });
+
+  smoothSetText($('planWeatherTitle'), `Cuaca Acuan (${dn(curDay.date)})`);
+  smoothSetText($('planWeatherMeta'), `Suhu siang ${a ? f1(a.temp) : '–'}°C · RH ${a ? Math.round(a.rh) : '–'}% · Angin ${a ? f1(a.wind) : '–'} km/j · Radiasi maks ${a ? Math.round(a.peak) : '–'} W/m²`);
+  smoothSetHTML($('planBadgeWrap'), statusBadge(a));
+  smoothSetText($('planDur'), r.dur);
+  smoothSetText($('planWin'), r.win);
+  smoothSetText($('planStart'), r.start);
+  smoothSetText($('planReason'), r.reason);
+
+  drawThicknessChart('thickChart', curDay, m);
+}
+
+function renderForecast(D) {
+  const ds = D.days.slice(D.today, D.today + 7);
+  const idx = Math.min(Math.max(0, state.day), ds.length - 1);
+  const sel = ds[idx] || ds[0];
+  const r = getRec(sel, state.mat);
+
+  return `
+  <div class="space-y-6 anim-fade-up">
+    <div>
+      <span class="text-[11px] font-bold uppercase tracking-wider text-accent">PRAKIRAAN MINGGUAN</span>
+      <h1 class="mt-1 text-2xl sm:text-4xl font-extrabold tracking-tight text-cream">Prakiraan Cuaca <span class="text-accent">7 Hari.</span></h1>
+    </div>
+
+    <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
+      ${ds.map((d, i) => {
+        const active = i === idx;
+        const iconName = d.code <= 1 ? 'sun' : d.code <= 3 ? 'cloud-sun' : d.code <= 48 ? 'cloud' : 'cloud-rain';
+        return `
+        <button type="button" data-sel-day="${i}" class="ml-card day-card-btn p-4 text-left flex flex-col justify-between gap-3 ${active ? 'is-active' : ''}">
+          <div class="flex items-start justify-between gap-1">
+            <div>
+              <div class="text-xs font-extrabold text-cream">${i === 0 ? 'Hari Ini' : dn(d.date)}</div>
+              <div class="text-[11px] text-[#A7C4BC]">${wcLabel(d.code)}</div>
+            </div>
+            <i data-lucide="${iconName}" class="h-4 w-4 text-accent shrink-0"></i>
+          </div>
+          <div>
+            <div class="text-2xl font-extrabold text-cream num-data">${d.sun == null ? '–' : f1(d.sun)}<span class="text-xs font-semibold text-[#A7C4BC]"> j</span></div>
+            <div class="mt-1.5">${statusBadge(d.a)}</div>
+          </div>
+          <div class="text-[11px] text-[#A7C4BC] border-t border-cream/10 pt-2 num-data">
+            ${d.a && d.a.len ? `${hh(d.a.start)}–${hh(d.a.end)}` : 'Tidak ada jendela'}
+          </div>
+        </button>`;
+      }).join('')}
+    </div>
+
+    <section class="ml-card p-5 sm:p-6 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <span class="text-[11px] font-bold uppercase tracking-wider text-[#93B5AC]">DETAIL HARI TERPILIH</span>
+          <h2 id="fcSelTitle" class="mt-0.5 text-xl font-extrabold text-cream">${idx === 0 ? 'Hari Ini · ' : ''}${dn(sel.date)}</h2>
+        </div>
+        <span id="fcSelBadge">${statusBadge(sel.a)}</span>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+        <div class="rounded-xl border border-cream/10 bg-[#0A2922]/80 p-3.5">
+          <span class="text-[#93B5AC] block">Waktu Mulai &amp; Jendela</span>
+          <strong id="fcSelWin" class="text-sm font-extrabold text-cream num-data">${r.start} · ${r.win}</strong>
+        </div>
+        <div class="rounded-xl border border-cream/10 bg-[#0A2922]/80 p-3.5">
+          <span class="text-[#93B5AC] block">Estimasi Lapisan (${f1(state.mat.thick)} cm)</span>
+          <strong id="fcSelDur" class="text-sm font-extrabold text-accent num-data">${r.dur}</strong>
+        </div>
+        <div class="rounded-xl border border-cream/10 bg-[#0A2922]/80 p-3.5">
+          <span class="text-[#93B5AC] block">Suhu / RH / Angin Siang</span>
+          <strong id="fcSelEnv" class="text-sm font-extrabold text-cream num-data">${sel.a ? `${f1(sel.a.temp)}°C · ${Math.round(sel.a.rh)}% · ${f1(sel.a.wind)} km/j` : '–'}</strong>
+        </div>
+      </div>
+      <p id="fcSelReason" class="text-xs sm:text-sm text-[#DCEAE5]">${r.reason}</p>
+      <div class="h-64 w-full"><canvas id="hourlyChart"></canvas></div>
+    </section>
+  </div>`;
+}
+
+function updateForecastSelection(D) {
+  const ds = D.days.slice(D.today, D.today + 7);
+  const idx = Math.min(Math.max(0, state.day), ds.length - 1);
+  const sel = ds[idx] || ds[0];
+  const r = getRec(sel, state.mat);
+
+  $('mainContent').querySelectorAll('[data-sel-day]').forEach((btn, i) => {
+    const d = ds[i];
+    btn.classList.toggle('is-active', i === idx);
+    if (d) {
+      const titleEl = btn.querySelector('.text-xs.font-extrabold');
+      const wcEl = btn.querySelector('.text-\\[11px\\].text-\\[\\#A7C4BC\\]');
+      const sunEl = btn.querySelector('.text-2xl');
+      const badgeWrap = sunEl ? sunEl.nextElementSibling : null;
+      const winEl = btn.querySelector('.border-t');
+      if (titleEl) titleEl.textContent = i === 0 ? 'Hari Ini' : dn(d.date);
+      if (wcEl) wcEl.textContent = wcLabel(d.code);
+      if (sunEl) sunEl.innerHTML = `${d.sun == null ? '–' : f1(d.sun)}<span class="text-xs font-semibold text-[#A7C4BC]"> j</span>`;
+      if (badgeWrap) badgeWrap.innerHTML = statusBadge(d.a);
+      if (winEl) winEl.textContent = d.a && d.a.len ? `${hh(d.a.start)}–${hh(d.a.end)}` : 'Tidak ada jendela';
+    }
+  });
+
+  smoothSetText($('fcSelTitle'), `${idx === 0 ? 'Hari Ini · ' : ''}${dn(sel.date)}`);
+  smoothSetHTML($('fcSelBadge'), statusBadge(sel.a));
+  smoothSetText($('fcSelWin'), `${r.start} · ${r.win}`);
+  smoothSetText($('fcSelDur'), r.dur);
+  smoothSetText($('fcSelEnv'), sel.a ? `${f1(sel.a.temp)}°C · ${Math.round(sel.a.rh)}% · ${f1(sel.a.wind)} km/j` : '–');
+  smoothSetText($('fcSelReason'), r.reason);
+
+  drawHourlyLineChart('hourlyChart', sel.hours, sel.a, true);
+}
+
+function renderSunlight(D) {
+  const ds = D.days.slice(D.today, D.today + 7);
+  const idx = Math.min(Math.max(0, state.day), ds.length - 1);
+  const d = ds[idx] || ds[0];
+  const hrs = (d.hours || []).filter(x => x.h >= T.from && x.h <= T.to);
+  const activeH = state.selectedHour != null && hrs.some(x => x.h === state.selectedHour)
+    ? state.selectedHour
+    : (hrs[0] ? hrs[0].h : T.from);
+  state.selectedHour = activeH;
+  const curH = hrs.find(x => x.h === activeH) || hrs[0];
+  const isGood = curH && curH.rad >= T.rad && (curH.pop ?? 0) < T.pop;
+  const isHighRain = curH && (curH.pop ?? 0) >= T.rainHigh && !isGood;
+
+  return `
+  <div class="space-y-6 anim-fade-up">
+    <div class="flex flex-wrap items-end justify-between gap-4">
+      <div>
+        <span class="text-[11px] font-bold uppercase tracking-wider text-accent">ANALISIS JAM PENYINARAN</span>
+        <h1 class="mt-1 text-2xl sm:text-4xl font-extrabold tracking-tight text-cream">Timeline Sinar <span class="text-accent num-data">06:00–18:00.</span></h1>
+      </div>
+      <select id="sunDaySel" class="rounded-xl border border-cream/15 bg-[#092720] px-4 py-2.5 text-xs sm:text-sm font-semibold text-cream focus:border-accent focus:outline-none">
+        ${ds.map((x, i) => `<option value="${i}" ${i === idx ? 'selected' : ''}>${i === 0 ? 'Hari Ini · ' : ''}${dn(x.date)}</option>`).join('')}
+      </select>
+    </div>
+
+    <section class="ml-card p-5 sm:p-6 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h2 class="text-base sm:text-lg font-extrabold text-cream">Pilih Jam pada Timeline (Klik Jam untuk Detail)</h2>
+        <div class="flex flex-wrap gap-3 text-xs text-[#A7C4BC]">
+          <span class="inline-flex items-center gap-1.5"><i class="h-2.5 w-2.5 rounded-full bg-emerald-400"></i>Layak</span>
+          <span class="inline-flex items-center gap-1.5"><i class="h-2.5 w-2.5 rounded-full bg-amber-400"></i>Hujan Tinggi</span>
+          <span class="inline-flex items-center gap-1.5"><i class="h-2.5 w-2.5 rounded-full bg-white/25"></i>Kurang Mendukung</span>
+        </div>
+      </div>
+
+      <div id="sunHourGrid" class="grid grid-cols-3 sm:grid-cols-6 lg:grid-cols-12 gap-2">
+        ${hrs.map(x => {
+          const ok = x.rad >= T.rad && (x.pop ?? 0) < T.pop;
+          const rainBad = (x.pop ?? 0) >= T.rainHigh && !ok;
+          const selected = x.h === activeH;
+          const tone = ok
+            ? 'border-emerald-400/50 bg-emerald-400/15 text-emerald-200'
+            : rainBad
+              ? 'border-amber-400/50 bg-amber-400/15 text-amber-200'
+              : 'border-cream/10 bg-[#0A2922]/75 text-[#A7C4BC]';
+          return `
+          <button type="button" data-hour="${x.h}" class="rounded-xl border p-2.5 text-center transition hover:-translate-y-0.5 ${tone} ${selected ? 'ring-2 ring-accent border-accent' : ''}">
+            <div class="text-xs font-extrabold num-data">${hh(x.h)}</div>
+            <div class="mt-1 text-[11px] font-semibold num-data">${Math.round(x.rad)} W</div>
+          </button>`;
+        }).join('')}
+      </div>
+
+      <div id="hourDetailCard" class="rounded-2xl bg-cream p-4 sm:p-5 text-[#0F3D33] space-y-3 ${curH ? '' : 'hidden'}">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <span class="text-[10px] font-bold uppercase tracking-wider text-[#145344]/70">DETAIL JAM TERPILIH</span>
+            <h3 id="hdTitle" class="text-lg font-extrabold text-[#0F3D33]">${curH ? `Pukul ${hh(curH.h)} · ${isGood ? 'Mendukung Penjemuran' : isHighRain ? 'Risiko Hujan Tinggi' : 'Kurang Mendukung'}` : ''}</h3>
+          </div>
+          <span id="hdPill" class="rounded-full px-3 py-1 text-xs font-bold ${isGood ? 'bg-emerald-600/15 text-emerald-800' : isHighRain ? 'bg-amber-500/20 text-amber-900' : 'bg-[#0F3D33]/10 text-[#0F3D33]'}">
+            ${isGood ? 'Memenuhi Ambang' : 'Di Bawah Ambang'}
+          </span>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+          <div class="rounded-xl bg-white/85 p-3 border border-[#0F3D33]/10"><span class="text-[#145344]/70 block">Radiasi</span><strong id="hdRad" class="text-sm font-extrabold num-data">${curH ? Math.round(curH.rad) + ' W/m²' : '–'}</strong></div>
+          <div class="rounded-xl bg-white/85 p-3 border border-[#0F3D33]/10"><span class="text-[#145344]/70 block">Suhu &amp; RH</span><strong id="hdTempRh" class="text-sm font-extrabold num-data">${curH ? `${f1(curH.t ?? 0)}°C · ${Math.round(curH.rh ?? 0)}%` : '–'}</strong></div>
+          <div class="rounded-xl bg-white/85 p-3 border border-[#0F3D33]/10"><span class="text-[#145344]/70 block">Kecepatan Angin</span><strong id="hdWind" class="text-sm font-extrabold num-data">${curH ? f1(curH.wind ?? 0) + ' km/j' : '–'}</strong></div>
+          <div class="rounded-xl bg-white/85 p-3 border border-[#0F3D33]/10"><span class="text-[#145344]/70 block">Peluang Hujan</span><strong id="hdPop" class="text-sm font-extrabold num-data">${curH ? (curH.pop ?? 0) + '%' : '–'}</strong></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="ml-card p-5 sm:p-6">
+      <div class="h-64 w-full"><canvas id="hourlyChart"></canvas></div>
+    </section>
+  </div>`;
+}
+
+function updateSunlightHourOnly(D) {
+  const ds = D.days.slice(D.today, D.today + 7);
+  const idx = Math.min(Math.max(0, state.day), ds.length - 1);
+  const d = ds[idx] || ds[0];
+  const hrs = (d.hours || []).filter(x => x.h >= T.from && x.h <= T.to);
+  const curH = hrs.find(x => x.h === state.selectedHour) || hrs[0];
+  if (!curH) return;
+  state.selectedHour = curH.h;
+
+  const isGood = curH.rad >= T.rad && (curH.pop ?? 0) < T.pop;
+  const isHighRain = (curH.pop ?? 0) >= T.rainHigh && !isGood;
+
+  $('sunHourGrid').querySelectorAll('[data-hour]').forEach(btn => {
+    const sel = +btn.dataset.hour === curH.h;
+    btn.classList.toggle('ring-2', sel);
+    btn.classList.toggle('ring-accent', sel);
+    btn.classList.toggle('border-accent', sel);
+  });
+
+  smoothSetText($('hdTitle'), `Pukul ${hh(curH.h)} · ${isGood ? 'Mendukung Penjemuran' : isHighRain ? 'Risiko Hujan Tinggi' : 'Kurang Mendukung'}`);
+  const pill = $('hdPill');
+  pill.textContent = isGood ? 'Memenuhi Ambang' : 'Di Bawah Ambang';
+  pill.className = `rounded-full px-3 py-1 text-xs font-bold smooth-val ${isGood ? 'bg-emerald-600/15 text-emerald-800' : isHighRain ? 'bg-amber-500/20 text-amber-900' : 'bg-[#0F3D33]/10 text-[#0F3D33]'}`;
+  smoothSetText($('hdRad'), `${Math.round(curH.rad)} W/m²`);
+  smoothSetText($('hdTempRh'), `${f1(curH.t ?? 0)}°C · ${Math.round(curH.rh ?? 0)}%`);
+  smoothSetText($('hdWind'), `${f1(curH.wind ?? 0)} km/j`);
+  smoothSetText($('hdPop'), `${curH.pop ?? 0}%`);
+}
+
+function updateSunlightDayView(D) {
+  const ds = D.days.slice(D.today, D.today + 7);
+  const idx = Math.min(Math.max(0, state.day), ds.length - 1);
+  const d = ds[idx] || ds[0];
+  const hrs = (d.hours || []).filter(x => x.h >= T.from && x.h <= T.to);
+
+  const sel = $('sunDaySel');
+  if (sel && sel.options.length === ds.length) {
+    ds.forEach((x, i) => {
+      sel.options[i].textContent = `${i === 0 ? 'Hari Ini · ' : ''}${dn(x.date)}`;
+    });
+    sel.value = String(idx);
+  }
+
+  if (state.selectedHour == null || !hrs.some(x => x.h === state.selectedHour)) {
+    state.selectedHour = hrs[0] ? hrs[0].h : T.from;
+  }
+
+  $('sunHourGrid').querySelectorAll('[data-hour]').forEach((btn, i) => {
+    const x = hrs[i];
+    if (!x) return;
+    const ok = x.rad >= T.rad && (x.pop ?? 0) < T.pop;
+    const rainBad = (x.pop ?? 0) >= T.rainHigh && !ok;
+    const selected = x.h === state.selectedHour;
+    const tone = ok
+      ? 'border-emerald-400/50 bg-emerald-400/15 text-emerald-200'
+      : rainBad
+        ? 'border-amber-400/50 bg-amber-400/15 text-amber-200'
+        : 'border-cream/10 bg-[#0A2922]/75 text-[#A7C4BC]';
+
+    btn.dataset.hour = x.h;
+    btn.className = `rounded-xl border p-2.5 text-center transition hover:-translate-y-0.5 ${tone} ${selected ? 'ring-2 ring-accent border-accent' : ''}`;
+    btn.children[0].textContent = hh(x.h);
+    btn.children[1].textContent = `${Math.round(x.rad)} W`;
+  });
+
+  updateSunlightHourOnly(D);
+  drawHourlyLineChart('hourlyChart', d.hours, d.a, true);
+}
+
+function renderSim(D) {
+  ensureSimInitialized(D);
+  const p = state.sim;
+  const simHours = buildSimHours(p);
+  const aSim = analyze(simHours);
+  const simRec = getRec({ a: aSim, sun: aSim ? aSim.len : 4 }, p);
+  const realToday = D.days[D.today].a;
+
+  const sliderRow = (k, label, min, max, step, unit) => `
+    <div>
+      <div class="flex justify-between items-center mb-1">
+        <label for="s_${k}" class="text-xs font-bold uppercase tracking-wider text-[#A7C4BC]">${label}</label>
+        <span id="sv_${k}" class="text-sm font-extrabold text-accent num-data">${k === 'thick' ? f1(p[k]) : p[k]}${unit}</span>
+      </div>
+      <input id="s_${k}" type="range" min="${min}" max="${max}" step="${step}" value="${p[k]}">
+    </div>`;
+
+  return `
+  <div class="space-y-6 anim-fade-up">
+    <div>
+      <span class="text-[11px] font-bold uppercase tracking-wider text-accent">UJI SKENARIO MANDIRI</span>
+      <h1 class="mt-1 text-2xl sm:text-4xl font-extrabold tracking-tight text-cream">Simulasi Kondisi <span class="text-accent">Cuaca &amp; Lapisan.</span></h1>
+    </div>
+
+    <div class="rounded-2xl border border-cream/15 bg-[#0A2922]/80 px-4 py-3 text-xs sm:text-sm text-[#C4DBD4]">
+      <strong>Skenario Uji:</strong> Nilai awal diambil dari data cuaca hari ini. Mengubah slider tidak mengubah data prakiraan asli.
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <div class="lg:col-span-6 ml-card p-5 sm:p-6 space-y-4">
+        <h2 class="text-lg font-extrabold text-cream">Atur Parameter Uji</h2>
+        ${sliderRow('peak', 'Radiasi Puncak', 0, 1000, 25, ' W/m²')}
+        ${sliderRow('pop', 'Peluang Hujan', 0, 100, 5, '%')}
+        ${sliderRow('onset', 'Jam Mulai Hujan', 8, 17, 1, ':00')}
+        ${sliderRow('rh', 'Kelembapan Relatif', 35, 100, 1, '%')}
+        ${sliderRow('wind', 'Kecepatan Angin', 0, 40, 1, ' km/j')}
+        ${sliderRow('thick', 'Ketebalan Lapisan', MAT.thick.min, MAT.thick.max, MAT.thick.step, ' cm')}
+
+        <div class="flex flex-wrap gap-2 pt-2">
+          <button type="button" data-preset="sunny" class="btn-outline-dark px-3.5 py-2 text-xs">Cerah</button>
+          <button type="button" data-preset="rain" class="btn-outline-dark px-3.5 py-2 text-xs">Hujan Sore</button>
+          <button type="button" data-preset="today" class="btn-accent px-3.5 py-2 text-xs">Samakan Hari Ini</button>
+        </div>
+      </div>
+
+      <div class="lg:col-span-6 ml-card p-5 sm:p-6 space-y-4">
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="text-lg font-extrabold text-cream">Hasil Skenario Uji</h2>
+          <span id="simBadgeWrap">${statusBadge(aSim)}</span>
+        </div>
+
+        <div class="rounded-2xl bg-cream p-4 text-[#0F3D33] space-y-2">
+          <div class="text-[10px] font-bold uppercase tracking-wider text-[#145344]/70">ESTIMASI LAMA PENGERINGAN (SIMULASI)</div>
+          <div id="simDur" class="text-xl font-extrabold text-[#0F3D33] num-data">${simRec.dur}</div>
+          <div id="simWin" class="text-xs font-bold text-[#145344] num-data">Jendela: ${simRec.win} · Mulai: ${simRec.start}</div>
+        </div>
+
+        <p id="simReason" class="text-xs sm:text-sm text-[#DCEAE5] leading-relaxed">${simRec.reason}</p>
+        <div class="text-xs text-[#A7C4BC]">Kondisi aktual hari ini: <strong id="simRealToday" class="text-cream">${realToday ? STATUS_META[realToday.lv].text : '–'}</strong></div>
+        <div class="h-56 w-full"><canvas id="hourlyChart"></canvas></div>
+      </div>
+    </div>
+  </div>`;
+}
+
+function updateSimInPlace(D) {
+  ensureSimInitialized(D);
+  const p = state.sim;
+  ['peak', 'pop', 'onset', 'rh', 'wind', 'thick'].forEach(k => {
+    const input = $(`s_${k}`);
+    if (input) input.value = p[k];
+    const lbl = $(`sv_${k}`);
+    if (lbl) lbl.textContent = (k === 'thick' ? f1(p[k]) : p[k]) + (k === 'peak' ? ' W/m²' : k === 'onset' ? ':00' : k === 'wind' ? ' km/j' : k === 'thick' ? ' cm' : '%');
+  });
+  const simH = buildSimHours(p);
+  const a2 = analyze(simH);
+  const r2 = getRec({ a: a2, sun: a2 ? a2.len : 4 }, p);
+  const realToday = D.days[D.today].a;
+  smoothSetHTML($('simBadgeWrap'), statusBadge(a2));
+  smoothSetText($('simDur'), r2.dur);
+  smoothSetText($('simWin'), `Jendela: ${r2.win} · Mulai: ${r2.start}`);
+  smoothSetText($('simReason'), r2.reason);
+  smoothSetText($('simRealToday'), realToday ? STATUS_META[realToday.lv].text : '–');
+  drawHourlyLineChart('hourlyChart', simH, a2, true);
+}
+
+function renderHistory(D) {
+  const ds = D.days.slice(0, D.today);
+  return `
+  <div class="space-y-6 anim-fade-up">
+    <div class="flex flex-wrap items-end justify-between gap-4">
+      <div>
+        <span class="text-[11px] font-bold uppercase tracking-wider text-accent">REKAP 7 HARI TERAKHIR</span>
+        <h1 class="mt-1 text-2xl sm:text-4xl font-extrabold tracking-tight text-cream">Riwayat Cuaca <span id="histRegionTitle" class="text-accent">${D.L.r}.</span></h1>
+      </div>
+      <button type="button" id="exportCsvBtn" class="btn-accent inline-flex items-center gap-2 px-4 py-2.5 text-xs sm:text-sm">
+        <i data-lucide="download" class="h-4 w-4"></i>
+        <span>Unduh CSV</span>
+      </button>
+    </div>
+
+    <section class="ml-card p-5 sm:p-6">
+      <div class="h-60 w-full"><canvas id="histChart"></canvas></div>
+    </section>
+
+    <section class="ml-card p-5 sm:p-6 overflow-x-auto">
+      <table class="w-full text-left border-collapse text-xs sm:text-sm">
+        <thead>
+          <tr class="border-b border-cream/15 text-[11px] font-bold uppercase tracking-wider text-[#93B5AC]">
+            <th class="py-3 pr-4">Tanggal</th>
+            <th class="py-3 px-4">Durasi Sinar</th>
+            <th class="py-3 px-4">Suhu Maks</th>
+            <th class="py-3 px-4">Hujan</th>
+            <th class="py-3 pl-4">Rentang Sinar</th>
+          </tr>
+        </thead>
+        <tbody id="histTableBody" class="divide-y divide-cream/10 text-[#DCEAE5]">
+          ${ds.map(d => `
+            <tr>
+              <td class="py-3 pr-4 font-bold text-cream whitespace-nowrap">${dn(d.date)}</td>
+              <td class="py-3 px-4 whitespace-nowrap num-data">${d.sun == null ? '–' : f1(d.sun) + ' jam'}</td>
+              <td class="py-3 px-4 whitespace-nowrap num-data">${Math.round(d.tmax)}°C</td>
+              <td class="py-3 px-4 whitespace-nowrap num-data">${d.rain == null ? '–' : f1(d.rain) + ' mm'}</td>
+              <td class="py-3 pl-4 whitespace-nowrap num-data">${d.a && d.a.len ? `${hh(d.a.start)}–${hh(d.a.end)}` : '–'}</td>
+            </tr>`).join('')}
+        </tbody>
+      </table>
+    </section>
+  </div>`;
+}
+
+function updateHistoryInPlace(D) {
+  const ds = D.days.slice(0, D.today);
+  smoothSetText($('histRegionTitle'), `${D.L.r}.`);
+  smoothSetHTML($('histTableBody'), ds.map(d => `
+    <tr>
+      <td class="py-3 pr-4 font-bold text-cream whitespace-nowrap">${dn(d.date)}</td>
+      <td class="py-3 px-4 whitespace-nowrap num-data">${d.sun == null ? '–' : f1(d.sun) + ' jam'}</td>
+      <td class="py-3 px-4 whitespace-nowrap num-data">${Math.round(d.tmax)}°C</td>
+      <td class="py-3 px-4 whitespace-nowrap num-data">${d.rain == null ? '–' : f1(d.rain) + ' mm'}</td>
+      <td class="py-3 pl-4 whitespace-nowrap num-data">${d.a && d.a.len ? `${hh(d.a.start)}–${hh(d.a.end)}` : '–'}</td>
+    </tr>`).join(''));
+  drawHistoryChart('histChart', ds);
+}
+
+function updateCurrentPageInPlace() {
+  const D = state.data;
+  if (!D) return;
+  updateHeader();
+  if (state.page === 'dashboard') updateDashboardInPlace(D);
+  else if (state.page === 'planner') updatePlannerView(D);
+  else if (state.page === 'forecast') updateForecastSelection(D);
+  else if (state.page === 'sunlight') updateSunlightDayView(D);
+  else if (state.page === 'sim') updateSimInPlace(D);
+  else if (state.page === 'history') updateHistoryInPlace(D);
+}
+
+/* ===== Binding Event per Halaman ===== */
+function bindPageEvents(D) {
+  $('mainContent').querySelectorAll('[data-page]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.page = btn.dataset.page;
+      render();
+      window.scrollTo({ top: 0 });
+    });
+  });
+
+  if (state.page === 'planner') {
+    $('planDaySel').addEventListener('change', e => {
+      state.day = +e.target.value;
+      updatePlannerView(D);
+    });
+
+    $('mainContent').querySelectorAll('[data-pick-thick]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.mat.thick = +btn.dataset.pickThick;
+        updatePlannerView(D);
+      });
+    });
+
+    $('mainContent').querySelectorAll('[data-pick-init]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.mat.mInit = +btn.dataset.pickInit;
+        updatePlannerView(D);
+      });
+    });
+
+    $('mainContent').querySelectorAll('[data-pick-target]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.mat.mTarget = +btn.dataset.pickTarget;
+        updatePlannerView(D);
+      });
+    });
+  }
+
+  if (state.page === 'forecast') {
+    $('mainContent').querySelectorAll('[data-sel-day]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const nextDay = +btn.dataset.selDay;
+        if (state.day === nextDay) return;
+        state.day = nextDay;
+        updateForecastSelection(D);
+      });
+    });
+  }
+
+  if (state.page === 'sunlight') {
+    $('sunDaySel').addEventListener('change', e => {
+      state.day = +e.target.value;
+      updateSunlightDayView(D);
+    });
+    $('mainContent').querySelectorAll('[data-hour]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const nextHour = +btn.dataset.hour;
+        if (state.selectedHour === nextHour) return;
+        state.selectedHour = nextHour;
+        updateSunlightHourOnly(D);
+      });
+    });
+  }
+
+  if (state.page === 'sim') {
+    const updateSim = (animateChart = false) => {
+      const p = state.sim;
+      ['peak', 'pop', 'onset', 'rh', 'wind', 'thick'].forEach(k => {
+        p[k] = +$('s_' + k).value;
+        $('sv_' + k).textContent = (k === 'thick' ? f1(p[k]) : p[k]) + (k === 'peak' ? ' W/m²' : k === 'onset' ? ':00' : k === 'wind' ? ' km/j' : k === 'thick' ? ' cm' : '%');
+      });
+      const simH = buildSimHours(p);
+      const a2 = analyze(simH);
+      const r2 = getRec({ a: a2, sun: a2 ? a2.len : 4 }, p);
+      $('simBadgeWrap').innerHTML = statusBadge(a2);
+      $('simDur').textContent = r2.dur;
+      $('simWin').textContent = `Jendela: ${r2.win} · Mulai: ${r2.start}`;
+      $('simReason').textContent = r2.reason;
+      drawHourlyLineChart('hourlyChart', simH, a2, animateChart);
+    };
+    ['peak', 'pop', 'onset', 'rh', 'wind', 'thick'].forEach(k => {
+      $(`s_${k}`).addEventListener('input', () => updateSim(false));
+    });
+    $('mainContent').querySelectorAll('[data-preset]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const mode = btn.dataset.preset;
+        const todayObj = D.days[D.today];
+        const dayHrs = (todayObj.hours || []).filter(x => x.h >= T.from && x.h <= T.to);
+        if (mode === 'sunny') {
+          state.sim = { ...state.sim, peak: 920, pop: 5, onset: 17, rh: 54, wind: 14 };
+        } else if (mode === 'rain') {
+          state.sim = { ...state.sim, peak: 680, pop: 80, onset: 13, rh: 85, wind: 8 };
+        } else {
+          state.sim = {
+            ...state.sim,
+            peak: dayHrs.length ? Math.round(Math.max(...dayHrs.map(x => x.rad))) : 800,
+            pop: todayObj.pop ?? 20,
+            onset: 14,
+            rh: Math.round(todayObj.a?.rh ?? D.cur.relative_humidity_2m ?? 65),
+            wind: +f1(todayObj.a?.wind ?? D.cur.wind_speed_10m ?? 12),
+            thick: state.mat.thick
+          };
+        }
+        ['peak', 'pop', 'onset', 'rh', 'wind', 'thick'].forEach(k => {
+          $(`s_${k}`).value = state.sim[k];
+        });
+        updateSim(true);
+        showToast('Skenario simulasi diperbarui.');
+      });
+    });
+  }
+
+  if (state.page === 'history') {
+    $('exportCsvBtn').addEventListener('click', () => {
+      const ds = D.days.slice(0, D.today);
+      const rows = [['tanggal', 'sinar_jam', 'suhu_maks_c', 'hujan_mm', 'jendela_mulai', 'jendela_selesai']].concat(
+        ds.map(d => [
+          d.date,
+          d.sun == null ? '' : f1(d.sun),
+          Math.round(d.tmax),
+          d.rain ?? '',
+          d.a && d.a.len ? hh(d.a.start) : '',
+          d.a && d.a.len ? hh(d.a.end) : ''
+        ])
+      );
+      const url = URL.createObjectURL(new Blob([rows.map(r => r.join(',')).join('\n')], { type: 'text/csv' }));
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `ecosched_${state.loc}_riwayat.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Berkas CSV riwayat berhasil diunduh.');
+    });
+  }
+}
+
+/* ===== Render Utama & Kontrol Header ===== */
+function updateNav() {
+  document.querySelectorAll('[data-page]').forEach(el => {
+    if (el.classList.contains('nav-pill') || el.classList.contains('m-nav-item')) {
+      el.classList.toggle('active', el.dataset.page === state.page);
+    }
+  });
+}
+
+function updateHeader() {
+  const L = LOCS[state.loc];
+  $('locShortLabel').textContent = L.n;
+  $('locSelect').value = state.loc;
+  const badge = $('statusBadge');
+  if (!state.data) {
+    badge.innerHTML = '<span class="h-2 w-2 rounded-full bg-amber-400"></span> Memuat…';
+    return;
+  }
+  if (state.data.demo) {
+    badge.innerHTML = '<span class="h-2 w-2 rounded-full bg-amber-400"></span> Data Cadangan';
+  } else {
+    const tm = state.data.at.toLocaleTimeString('id-ID', { timeZone: state.data.L.resolvedTz, hour: '2-digit', minute: '2-digit' });
+    badge.innerHTML = `<span class="h-2 w-2 rounded-full bg-emerald-400"></span> Terkini · ${tm} ${state.data.L.tzAbbr}`;
+  }
+}
+
+function render() {
+  applySlideBackground(state.page);
+  updateNav();
+  updateHeader();
+  const main = $('mainContent');
+
+  if (!state.data) {
+    main.innerHTML = `
+    <div class="space-y-6">
+      <div class="ml-card h-72 animate-pulse bg-white/5"></div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="ml-card h-32 animate-pulse bg-white/5"></div>
+        <div class="ml-card h-32 animate-pulse bg-white/5"></div>
+        <div class="ml-card h-32 animate-pulse bg-white/5"></div>
+        <div class="ml-card h-32 animate-pulse bg-white/5"></div>
+      </div>
+    </div>`;
+    if (window.lucide) lucide.createIcons();
+    return;
+  }
+
+  const D = state.data;
+  const views = {
+    dashboard: renderDashboard,
+    planner: renderPlanner,
+    forecast: renderForecast,
+    sunlight: renderSunlight,
+    sim: renderSim,
+    history: renderHistory
+  };
+  main.innerHTML = (views[state.page] || renderDashboard)(D);
+  if (window.lucide) lucide.createIcons();
+
+  if (state.page === 'dashboard') {
+    animateCounters();
+    const t = D.days[D.today];
+    drawHourlyLineChart('hourlyChart', t.hours, t.a, true);
+  } else if (state.page === 'planner') {
+    const ds = D.days.slice(D.today, D.today + 7);
+    drawThicknessChart('thickChart', ds[Math.min(Math.max(0, state.day), ds.length - 1)] || ds[0], state.mat);
+  } else if (state.page === 'forecast') {
+    const ds = D.days.slice(D.today, D.today + 7);
+    const sel = ds[Math.min(Math.max(0, state.day), ds.length - 1)] || ds[0];
+    drawHourlyLineChart('hourlyChart', sel.hours, sel.a, true);
+  } else if (state.page === 'sunlight') {
+    const ds = D.days.slice(D.today, D.today + 7);
+    const d = ds[Math.min(Math.max(0, state.day), ds.length - 1)] || ds[0];
+    drawHourlyLineChart('hourlyChart', d.hours, d.a, true);
+  } else if (state.page === 'sim') {
+    ensureSimInitialized(D);
+    const simH = buildSimHours(state.sim);
+    drawHourlyLineChart('hourlyChart', simH, analyze(simH), true);
+  } else if (state.page === 'history') {
+    drawHistoryChart('histChart', D.days.slice(0, D.today));
+  }
+
+  bindPageEvents(D);
+}
+
+async function refreshData(force = false) {
+  const hadData = Boolean(state.data);
+  if (hadData) {
+    $('statusBadge').innerHTML = '<span class="h-2 w-2 rounded-full bg-amber-400 animate-ping"></span> Memperbarui…';
+  } else {
+    render();
+  }
+  try {
+    await loadWeather(force);
+    if (hadData) updateCurrentPageInPlace();
+    else render();
+    if (force) showToast('Data cuaca berhasil diperbarui.');
+  } catch (_) {
+    state.data = makeDemoData();
+    if (hadData) updateCurrentPageInPlace();
+    else render();
+    if (force) showToast('Menampilkan data cadangan.');
+  }
+}
+
+function populateLocations() {
+  $('locSelect').innerHTML = Object.entries(LOCS)
+    .map(([k, v]) => `<option value="${k}">${v.n} — ${v.r}</option>`)
+    .join('');
+  $('locSelect').value = state.loc;
+}
+
+document.querySelectorAll('header [data-page], .mobile-bottom-nav [data-page]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    if (state.page === btn.dataset.page) return;
+    state.page = btn.dataset.page;
+    render();
+    window.scrollTo({ top: 0 });
+  });
+});
+
+$('locMenuBtn').addEventListener('click', e => {
+  e.stopPropagation();
+  const pop = $('locPopover');
+  const open = pop.classList.toggle('hidden');
+  $('locMenuBtn').setAttribute('aria-expanded', String(!open));
+});
+$('locPopover').addEventListener('click', e => e.stopPropagation());
+document.addEventListener('click', () => {
+  $('locPopover').classList.add('hidden');
+  $('locMenuBtn').setAttribute('aria-expanded', 'false');
+});
+
+$('locSelect').addEventListener('change', e => {
+  state.loc = e.target.value;
+  state.day = 0;
+  state.selectedHour = null;
+  state.sim = null;
+  state.countedOnce = false;
+  $('locPopover').classList.add('hidden');
+  refreshData(false);
+});
+
+$('gpsBtn').addEventListener('click', () => {
+  if (!navigator.geolocation) return showToast('GPS tidak didukung di browser ini.');
+  navigator.geolocation.getCurrentPosition(
+    pos => {
+      const lat = +pos.coords.latitude.toFixed(4);
+      const lon = +pos.coords.longitude.toFixed(4);
+      LOCS.gps = { n: 'Lokasi GPS', r: `${lat}, ${lon}`, lat, lon, tz: 'auto' };
+      try { localStorage.setItem('ecoscheed_gps', JSON.stringify(LOCS.gps)); } catch (_) {}
+      state.loc = 'gps';
+      state.day = 0;
+      state.selectedHour = null;
+      state.sim = null;
+      state.countedOnce = false;
+      delete state.cache.gps;
+      populateLocations();
+      $('locPopover').classList.add('hidden');
+      refreshData(true);
+    },
+    () => showToast('Gagal mengambil lokasi GPS perangkat.')
+  );
+});
+
+$('refreshBtn').addEventListener('click', () => {
+  state.sim = null;
+  state.countedOnce = false;
+  $('locPopover').classList.add('hidden');
+  refreshData(true);
+});
+
+populateLocations();
+refreshData(false);
+</script>
+<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  });
+}
+</script>
+</body>
+</html>
