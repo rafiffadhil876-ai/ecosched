@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "app.vercel.ecosched_nine.twa",
+        "sha256_cert_fingerprints": ["18:70:EE:82:53:57:14:1F:66:8E:2C:1B:31:85:16:89:20:91:F1:AD:1B:82:95:6F:90:36:B2:06:B7:24:17:CA"]
+      }
+    }]
