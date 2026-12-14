@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ecosched-v1';
+const CACHE_NAME = 'ecosched-v2';
 const ASSETS = [
   './',
   './index.html',

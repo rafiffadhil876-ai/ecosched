@@ -2047,11 +2047,138 @@ populateLocations();
 refreshData(false);
 </script>
 <script>
-if ('serviceWorker' in navigator) {
-  window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js').catch(() => {});
+(() => {
+  let swReg = null;
+
+  // 1. Registrasi Service Worker (sw.js)
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js')
+        .then(reg => { swReg = reg; })
+        .catch(() => {});
+    });
+  }
+
+  // 2. Buat tombol floating otomatis di pojok kanan bawah agar user bisa aktifkan notif di HP
+  const notifBtn = document.createElement('button');
+  notifBtn.id = 'btnRainNotif';
+  notifBtn.className = 'fixed bottom-5 right-5 z-50 flex items-center gap-2 px-4 py-2.5 rounded-full text-xs font-semibold shadow-lg transition-all cursor-pointer bg-neutral-800/95 text-amber-300 border border-amber-500/40 hover:bg-neutral-700 backdrop-blur';
+  
+  function updateNotifBtnUI() {
+    const active = localStorage.getItem('ecosched_notif') === 'on' && ('Notification' in window) && Notification.permission === 'granted';
+    notifBtn.innerHTML = active ? '🔔 Notif Hujan: Aktif' : '🔕 Aktifkan Notif Hujan';
+    notifBtn.classList.toggle('border-emerald-500/50', active);
+    notifBtn.classList.toggle('text-emerald-300', active);
+  }
+
+  notifBtn.addEventListener('click', async () => {
+    if (!('Notification' in window)) {
+      alert('Browser perangkat ini belum mendukung notifikasi.');
+      return;
+    }
+    const perm = await Notification.requestPermission();
+    if (perm === 'granted') {
+      localStorage.setItem('ecosched_notif', 'on');
+      updateNotifBtnUI();
+      if (typeof state !== 'undefined' && state.data) evaluateRainAlert(state.data, true);
+    } else {
+      alert('Izin notifikasi ditolak. Aktifkan lewat pengaturan browser HP jika ingin menerima peringatan.');
+    }
   });
-}
+
+  document.body.appendChild(notifBtn);
+  updateNotifBtnUI();
+
+  // 3. Fungsi kirim notifikasi ke bar HP via Service Worker
+  function sendPhoneAlert(region, prob, rainMm, peakHour) {
+    if (localStorage.getItem('ecosched_notif') !== 'on') return;
+    if (!('Notification' in window) || Notification.permission !== 'granted' || !swReg) return;
+
+    const todayStr = new Date().toISOString().slice(0, 10);
+    const key = `ecosched_notified_${region}_${todayStr}`;
+    if (localStorage.getItem(key)) return;
+
+    const infoText = prob ? `Peluang hujan ${prob}%` : `Curah hujan ${rainMm} mm`;
+    const timeText = peakHour ? ` sekitar pukul ${peakHour}:00` : ' pada jam penjemuran';
+
+    swReg.showNotification(`⚠️ Peringatan Hujan - ${region}`, {
+      body: `${infoText}${timeText}. Segera amankan jemuran tapioka!`,
+      icon: './icon-192.png',
+      badge: './icon-192.png',
+      vibrate: [200, 100, 200],
+      tag: 'ecosched-rain-alert'
+    });
+
+    localStorage.setItem(key, 'true');
+  }
+
+  // 4. Evaluasi cuaca hari ini & tampilkan In-App Banner + Notif HP
+  function evaluateRainAlert(D, forceTest = false) {
+    if (!D || !D.days || D.today == null) return;
+    const today = D.days[D.today];
+    if (!today) return;
+
+    // Cek peluang hujan per jam (jika tersedia) atau curah hujan harian (d.rain)
+    let maxProb = today.prob || today.pop || 0;
+    let peakHour = null;
+
+    if (Array.isArray(today.hours)) {
+      today.hours.forEach(h => {
+        const hr = typeof h.h === 'number' ? h.h : parseInt(h.time, 10);
+        const p = h.prob ?? h.pop ?? h.precipitation_probability ?? 0;
+        if (hr >= 7 && hr <= 17 && p > maxProb) {
+          maxProb = p;
+          peakHour = String(hr).padStart(2, '0');
+        }
+      });
+    }
+
+    const rainMm = Number(today.rain || 0);
+    const isDanger = maxProb > 60 || rainMm > 1.5;
+
+    // Sisipkan / perbarui In-App Banner di atas #mainContent
+    const container = document.getElementById('mainContent') || document.body;
+    let banner = document.getElementById('ecoschedRainBanner');
+    if (!banner) {
+      banner = document.createElement('div');
+      banner.id = 'ecoschedRainBanner';
+      container.prepend(banner);
+    }
+
+    const regionName = (D.L && D.L.r) ? D.L.r : 'Lokasi Terpilih';
+
+    if (isDanger) {
+      banner.className = 'mb-4 p-3.5 rounded-xl bg-red-500/15 border border-red-500/50 text-red-200 text-sm flex items-start gap-3 shadow-sm';
+      banner.innerHTML = `
+        <span class="text-lg leading-none">⚠️</span>
+        <div>
+          <div class="font-bold text-red-300">Peringatan Potensi Hujan (${regionName})</div>
+          <div class="text-xs text-red-200/90 mt-0.5">
+            ${maxProb > 0 ? `Peluang hujan mencapai <strong>${maxProb}%</strong>` : `Prakiraan curah hujan <strong>${rainMm.toFixed(1)} mm</strong>`}${peakHour ? ` pada pukul <strong>${peakHour}:00</strong>` : ''}. Segera siapkan terpal atau tunda penjemuran tapioka.
+          </div>
+        </div>
+      `;
+      sendPhoneAlert(regionName, maxProb, rainMm.toFixed(1), peakHour);
+    } else {
+      banner.className = 'hidden';
+      if (forceTest && swReg) {
+        swReg.showNotification(`✅ EcoSched Aktif - ${regionName}`, {
+          body: 'Notifikasi HP aktif. Peringatan otomatis akan muncul jika peluang hujan > 60%.',
+          icon: './icon-192.png'
+        });
+      }
+    }
+  }
+
+  // 5. Kaitkan otomatis ke fungsi render bawaan EcoSched tanpa ubah kode lama
+  if (typeof updateCurrentPageInPlace === 'function') {
+    const origUpdate = updateCurrentPageInPlace;
+    window.updateCurrentPageInPlace = function(...args) {
+      origUpdate.apply(this, args);
+      if (typeof state !== 'undefined' && state.data) {
+        evaluateRainAlert(state.data);
+      }
+    };
+  }
+})();
 </script>
-</body>
-</html>
