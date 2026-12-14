@@ -2059,33 +2059,54 @@ refreshData(false);
     });
   }
 
-  // 2. Buat bar kecil di paling atas halaman (tidak melayang/menghalangi UI HP)
-  // Otomatis hilang setelah notifikasi berhasil diaktifkan!
-  const isAlreadyActive = localStorage.getItem('ecosched_notif') === 'on' && ('Notification' in window) && Notification.permission === 'granted';
+  // 2. Sisipkan tombol lonceng sejajar di sebelah tombol "Lokasi GPS"
+  const bellBtn = document.createElement('button');
+  bellBtn.id = 'btnHeaderNotif';
+  bellBtn.type = 'button';
 
-  if (!isAlreadyActive && ('Notification' in window)) {
-    const topBar = document.createElement('div');
-    topBar.id = 'ecoschedNotifBar';
-    topBar.className = 'w-full bg-amber-500/15 border-b border-amber-500/30 px-4 py-2 flex items-center justify-between gap-2 text-xs text-amber-200';
-    topBar.innerHTML = `
-      <span>🔔 Aktifkan peringatan hujan otomatis di HP?</span>
-      <button id="btnEnableRainNotif" class="px-3 py-1 rounded-lg bg-amber-500 text-neutral-950 font-bold whitespace-nowrap cursor-pointer hover:bg-amber-400">
-        Aktifkan
-      </button>
-    `;
-    document.body.prepend(topBar);
-
-    document.getElementById('btnEnableRainNotif').addEventListener('click', async () => {
-      const perm = await Notification.requestPermission();
-      if (perm === 'granted') {
-        localStorage.setItem('ecosched_notif', 'on');
-        topBar.remove(); // Langsung hilang agar layar HP bersih total
-        if (typeof state !== 'undefined' && state.data) evaluateRainAlert(state.data, true);
-      } else {
-        alert('Izin notifikasi ditolak. Aktifkan lewat pengaturan izin situs di browser/HP.');
-      }
-    });
+  function syncBellUI() {
+    const isOn = localStorage.getItem('ecosched_notif') === 'on' && ('Notification' in window) && Notification.permission === 'granted';
+    bellBtn.innerHTML = isOn
+      ? '🔔 <span class="hidden md:inline">Notif Aktif</span>'
+      : '🔕 <span class="hidden md:inline">Notif</span>';
+    bellBtn.className = isOn
+      ? 'px-3 py-2 rounded-full text-xs font-medium bg-emerald-500/15 text-emerald-300 border border-emerald-500/40 hover:bg-emerald-500/25 transition cursor-pointer flex items-center gap-1.5'
+      : 'px-3 py-2 rounded-full text-xs font-medium bg-white/5 text-amber-200/90 border border-white/15 hover:bg-white/10 transition cursor-pointer flex items-center gap-1.5';
   }
+
+  bellBtn.addEventListener('click', async () => {
+    if (!('Notification' in window)) {
+      alert('Browser perangkat ini belum mendukung notifikasi.');
+      return;
+    }
+    const isOn = localStorage.getItem('ecosched_notif') === 'on' && Notification.permission === 'granted';
+    if (isOn) {
+      // Kalau sudah aktif dan diklik lagi -> kirim tes notif ke HP
+      if (typeof state !== 'undefined' && state.data) evaluateRainAlert(state.data, true);
+      return;
+    }
+    const perm = await Notification.requestPermission();
+    if (perm === 'granted') {
+      localStorage.setItem('ecosched_notif', 'on');
+      syncBellUI();
+      if (typeof state !== 'undefined' && state.data) evaluateRainAlert(state.data, true);
+    } else {
+      alert('Izin notifikasi ditolak. Aktifkan lewat Pengaturan Izin Situs / Aplikasi di HP.');
+    }
+  });
+
+  // Cari tombol "Lokasi GPS" atau "Rencanakan Jemur" di navbar atas agar posisinya sejajar rapi
+  const navButtons = Array.from(document.querySelectorAll('button, a'));
+  const gpsBtn = navButtons.find(el => el.textContent && el.textContent.includes('Lokasi GPS'));
+  if (gpsBtn && gpsBtn.parentElement) {
+    gpsBtn.parentElement.insertBefore(bellBtn, gpsBtn);
+  } else {
+    const strip = document.createElement('div');
+    strip.className = 'w-full px-6 pt-3 flex justify-end';
+    strip.appendChild(bellBtn);
+    document.body.prepend(strip);
+  }
+  syncBellUI();
 
   // 3. Fungsi kirim notifikasi ke bar HP via Service Worker
   function sendPhoneAlert(region, prob, rainMm, peakHour) {
@@ -2096,11 +2117,11 @@ refreshData(false);
     const key = `ecosched_notified_${region}_${todayStr}`;
     if (localStorage.getItem(key)) return;
 
-    const infoText = prob ? `Peluang hujan ${prob}%` : `Curah hujan ${rainMm} mm`;
+    const infoText = prob > 0 ? `Peluang hujan ${prob}%` : `Curah hujan ${rainMm} mm`;
     const timeText = peakHour ? ` sekitar pukul ${peakHour}:00` : ' pada jam penjemuran';
 
     swReg.showNotification(`⚠️ Peringatan Hujan - ${region}`, {
-      body: `${infoText}${timeText}. Segera amankan jemuran tapioka!`,
+      body: `${infoText}${timeText}. Segera amankan jemuran pati tapioka!`,
       icon: './icon-192.png',
       badge: './icon-192.png',
       vibrate: [200, 100, 200],
@@ -2110,20 +2131,22 @@ refreshData(false);
     localStorage.setItem(key, 'true');
   }
 
-  // 4. Evaluasi cuaca hari ini & tampilkan In-App Banner + Notif HP
+  // 4. Evaluasi cuaca hari ini & tampilkan Banner Senada UI + Notif HP
   function evaluateRainAlert(D, forceTest = false) {
     if (!D || !D.days || D.today == null) return;
     const today = D.days[D.today];
     if (!today) return;
 
-    let maxProb = today.prob || today.pop || 0;
+    // Ambil probabilitas hujan dari berbagai kemungkinan nama properti di D
+    let maxProb = Number(today.prob ?? today.pop ?? today.rainProb ?? today.pRain ?? 0);
     let peakHour = null;
 
-    if (Array.isArray(today.hours)) {
-      today.hours.forEach(h => {
-        const hr = typeof h.h === 'number' ? h.h : parseInt(h.time, 10);
-        const p = h.prob ?? h.pop ?? h.precipitation_probability ?? 0;
-        if (hr >= 7 && hr <= 17 && p > maxProb) {
+    const hourList = today.hours || today.hourly || D.hours || [];
+    if (Array.isArray(hourList)) {
+      hourList.forEach(h => {
+        const hr = typeof h.h === 'number' ? h.h : parseInt(h.time || h.hour, 10);
+        const p = Number(h.prob ?? h.pop ?? h.rainProb ?? h.precipitation_probability ?? 0);
+        if (!isNaN(hr) && hr >= 7 && hr <= 17 && p > maxProb) {
           maxProb = p;
           peakHour = String(hr).padStart(2, '0');
         }
@@ -2131,10 +2154,17 @@ refreshData(false);
     }
 
     const rainMm = Number(today.rain || 0);
+    // Deteksi juga teks "Hujan 100%" yang sudah ter-render di kartu bawah
+    const bodyText = document.body.innerText || '';
+    const matchTextProb = bodyText.match(/Hujan\s+(\d+)%/i);
+    if (matchTextProb && Number(matchTextProb[1]) > maxProb) {
+      maxProb = Number(matchTextProb[1]);
+    }
+
     const isDanger = maxProb > 60 || rainMm > 1.5;
 
-    // Sisipkan / perbarui In-App Banner di atas #mainContent
-    const container = document.getElementById('mainContent') || document.body;
+    // Sisipkan banner peringatan di atas #mainContent dengan gaya dark-emerald/amber khas EcoSched
+    const container = document.getElementById('mainContent') || document.querySelector('main') || document.body;
     let banner = document.getElementById('ecoschedRainBanner');
     if (!banner) {
       banner = document.createElement('div');
@@ -2145,13 +2175,15 @@ refreshData(false);
     const regionName = (D.L && D.L.r) ? D.L.r : 'Lokasi Terpilih';
 
     if (isDanger) {
-      banner.className = 'mb-4 p-3 rounded-xl bg-red-500/15 border border-red-500/50 text-red-200 text-xs sm:text-sm flex items-start gap-2.5';
+      banner.className = 'max-w-7xl mx-auto px-4 sm:px-6 pt-4';
       banner.innerHTML = `
-        <span class="text-base leading-none">⚠️</span>
-        <div>
-          <div class="font-bold text-red-300">Peringatan Potensi Hujan (${regionName})</div>
-          <div class="text-red-200/90 mt-0.5">
-            ${maxProb > 0 ? `Peluang hujan mencapai <strong>${maxProb}%</strong>` : `Prakiraan curah hujan <strong>${rainMm.toFixed(1)} mm</strong>`}${peakHour ? ` pukul <strong>${peakHour}:00</strong>` : ''}. Segera siapkan terpal atau tunda penjemuran.
+        <div class="p-3.5 rounded-2xl bg-red-950/60 border border-red-500/40 text-red-100 text-xs sm:text-sm flex items-start gap-3 backdrop-blur-sm">
+          <span class="text-base leading-none mt-0.5">⚠️</span>
+          <div>
+            <div class="font-semibold text-red-300">Peringatan Potensi Hujan (${regionName})</div>
+            <div class="text-red-200/85 mt-0.5 leading-relaxed">
+              ${maxProb > 0 ? `Peluang hujan mencapai <strong>${maxProb}%</strong>` : `Prakiraan curah hujan <strong>${rainMm.toFixed(1)} mm</strong>`}${peakHour ? ` pada pukul <strong>${peakHour}:00</strong>` : ''}. Segera siapkan terpal penutup atau tunda penjemuran pati tapioka.
+            </div>
           </div>
         </div>
       `;
@@ -2167,7 +2199,7 @@ refreshData(false);
     }
   }
 
-  // 5. Kaitkan otomatis ke fungsi render bawaan EcoSched
+  // 5. Kaitkan ke fungsi render bawaan EcoSched + jalankan saat data awal selesai dimuat
   if (typeof updateCurrentPageInPlace === 'function') {
     const origUpdate = updateCurrentPageInPlace;
     window.updateCurrentPageInPlace = function(...args) {
@@ -2177,5 +2209,8 @@ refreshData(false);
       }
     };
   }
+  setTimeout(() => {
+    if (typeof state !== 'undefined' && state.data) evaluateRainAlert(state.data);
+  }, 1200);
 })();
 </script>
